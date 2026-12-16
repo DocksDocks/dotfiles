@@ -181,67 +181,62 @@ test_profile_loads() {
   done
 }
 
-test_nvm_lazy_load() {
-  local home="$work/nvm-lazy" rc shell path nvm_bin bun pnpm local_bin marker out
+test_mise_profile() {
+  local home="$work/mise-profile" rc shell path shims_dir bun pnpm local_bin out
 
-  mkdir -p "$home/.nvm/alias/lts" "$home/.nvm/versions/node/v26.13.0/bin" \
+  mkdir -p "$home/.local/share/mise/shims" \
     "$home/.bun/bin" "$home/.local/share/pnpm/bin" "$home/.local/bin"
-  printf '%s\n' 'lts/*' >"$home/.nvm/alias/default"
-  printf '%s\n' 'lts/lithium' >"$home/.nvm/alias/lts/*"
-  printf '%s\n' 'v26.13.0' >"$home/.nvm/alias/lts/lithium"
-  printf '#!/bin/sh\nexit 0\n' >"$home/.nvm/versions/node/v26.13.0/bin/node"
-  chmod +x "$home/.nvm/versions/node/v26.13.0/bin/node"
-  cat >"$home/.nvm/nvm.sh" <<'EOF'
-printf 'sourced\n' >"${NVM_MARKER:-$NVM_DIR/sourced}"
-nvm() {
-  printf 'nvm-loaded:%s\n' "$*"
-}
+  cat >"$home/.local/bin/mise" <<'EOF'
+#!/bin/sh
+if [ "${1:-}" = activate ]; then
+  printf 'export MISE_TEST_ACTIVATED=%s\n' "${2:-}"
+fi
 EOF
+  chmod +x "$home/.local/bin/mise"
   rc=.bashrc
   wire "$home" ubuntu
-  nvm_bin="$home/.nvm/versions/node/v26.13.0/bin"
+  shims_dir="$home/.local/share/mise/shims"
 
   for shell in bash dash zsh; do
     if ! command -v "$shell" >/dev/null 2>&1; then
-      printf 'SKIP: nvm lazy load under %s (not installed)\n' "$shell"
+      printf 'SKIP: mise profile under %s (not installed)\n' "$shell"
       continue
     fi
-    marker="$work/nvm-sourced.$shell"
     # shellcheck disable=SC2016  # The child shell expands HOME, RC, and PATH.
-    if ! path="$(env -i HOME="$home" RC="$rc" NVM_MARKER="$marker" PATH=/usr/bin:/bin TERM=dumb \
-      "$shell" -c '. "$HOME/$RC" && printf "%s\n" "$PATH"')"; then
-      fail "nvm lazy load: $shell exited non-zero"
+    if ! path="$(env -i HOME="$home" RC="$rc" PATH=/usr/bin:/bin TERM=dumb \
+      "$shell" -c '. "$HOME/$RC" && printf "%s|%s\n" "$PATH" "${MISE_TEST_ACTIVATED:-}"')"; then
+      fail "mise profile: $shell exited non-zero"
       continue
     fi
-    if [ -e "$marker" ]; then
-      fail "nvm lazy load: $shell sourced nvm.sh eagerly at startup"
-    fi
-    [ "$(path_position "$path" "$nvm_bin")" != 0 ] ||
-      fail "nvm lazy load: $shell PATH lacks $nvm_bin"
+    out="${path#*|}"
+    path="${path%%|*}"
+    [ -z "$out" ] || fail "mise profile: non-interactive $shell called mise activate ($out)"
+    [ "$(path_position "$path" "$shims_dir")" != 0 ] ||
+      fail "mise profile: $shell PATH lacks $shims_dir"
     bun="$(path_position "$path" "$home/.bun/bin")"
     pnpm="$(path_position "$path" "$home/.local/share/pnpm/bin")"
     local_bin="$(path_position "$path" "$home/.local/bin")"
     if [ "$bun" = 0 ] || [ "$pnpm" = 0 ] || [ "$local_bin" = 0 ]; then
-      fail "nvm lazy load: $shell PATH lacks a user bin directory: $path"
-    elif [ "$bun" -ge "$pnpm" ] || [ "$pnpm" -ge "$local_bin" ]; then
-      fail "nvm lazy load: $shell PATH order is not bun > pnpm > ~/.local/bin: $path"
+      fail "mise profile: $shell PATH lacks a user bin directory: $path"
+    elif [ "$bun" -ge "$pnpm" ] || [ "$pnpm" -ge "$local_bin" ] || [ "$local_bin" -ge "$(path_position "$path" "$shims_dir")" ]; then
+      fail "mise profile: $shell PATH order is not bun > pnpm > ~/.local/bin > mise/shims: $path"
     fi
-    # shellcheck disable=SC2016  # The child shell expands HOME and RC.
-    if ! out="$(env -i HOME="$home" RC="$rc" NVM_MARKER="$marker" PATH=/usr/bin:/bin TERM=dumb \
-      "$shell" -c '. "$HOME/$RC" && nvm --version')"; then
-      fail "nvm lazy load: $shell failed calling nvm --version"
-      continue
-    fi
-    [ "$out" = 'nvm-loaded:--version' ] ||
-      fail "nvm lazy load: $shell got '$out', expected 'nvm-loaded:--version'"
-    [ -f "$marker" ] || fail "nvm lazy load: $shell did not source nvm.sh on first nvm call"
   done
+
+  # Interactive bash must activate mise dynamically.
+  # shellcheck disable=SC2016  # The child shell expands HOME, RC, and MISE_TEST_ACTIVATED.
+  if ! out="$(env -i HOME="$home" RC="$rc" PATH=/usr/bin:/bin TERM=xterm \
+    bash -ic '. "$HOME/$RC" && printf "%s\n" "${MISE_TEST_ACTIVATED:-}"' </dev/null 2>/dev/null | tail -n 1)"; then
+    fail 'mise profile: interactive bash failed'
+  elif [ "$out" != bash ]; then
+    fail "mise profile: interactive bash got '$out', expected 'bash'"
+  fi
 }
 
 test_ubuntu_wiring
 test_macos_wiring
 test_profile_loads
-test_nvm_lazy_load
+test_mise_profile
 
 printf 'Work directory (kept, not deleted): %s\n' "$work"
 if [ "$failures" -ne 0 ]; then

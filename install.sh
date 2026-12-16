@@ -93,6 +93,7 @@ Environment (only with --dry-run, configs, or the shell command):
   DOTFILES_OS=ubuntu|macos    Use this OS instead of the detected OS.
   DOTFILES_ARCH=amd64|arm64   Use this CPU architecture instead of the
                               detected architecture.
+  DOTFILES_WSL=0|1            Override WSL2 detection (ubuntu only).
 
 Package groups:
 EOF

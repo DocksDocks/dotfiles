@@ -29,16 +29,11 @@ write_marker_stub() {
   chmod +x "$path"
 }
 
-# A curl stub with canned GitHub API answers, so the test needs no network.
+# A curl stub with empty responses so dry-runs make no network calls.
 write_curl_stub() {
   cat >"$1" <<'EOF'
 #!/bin/sh
-for arg in "$@"; do url="$arg"; done
-case "$url" in
-  https://api.github.com/repos/nvm-sh/nvm/releases/latest) printf '{"tag_name": "v0.40.8"}\n' ;;
-  https://api.github.com/repos/rustdesk/rustdesk/releases/latest) printf '{"tag_name": "9.9.9", "assets": [{"browser_download_url": "https://github.com/rustdesk/rustdesk/releases/download/9.9.9/rustdesk-9.9.9-x86_64.deb"}, {"browser_download_url": "https://github.com/rustdesk/rustdesk/releases/download/9.9.9/rustdesk-9.9.9-aarch64.deb"}]}\n' ;;
-  *) exit 22 ;;
-esac
+exit 22
 EOF
   chmod +x "$1"
 }
@@ -155,7 +150,10 @@ test_ubuntu_all() {
   expect_status 0 "$name"
   expect_no_changes "$name"
   expect_output 'UV_NO_MODIFY_PATH=1' "$name"
-  expect_output 'PROFILE=/dev/null' "$name"
+  expect_output 'mise-install.sh' "$name"
+  expect_output 'MISE_INSTALL_PATH=' "$name"
+  expect_output 'MISE_INSTALL_HELP=0' "$name"
+  expect_output 'use -g node@lts' "$name"
   expect_output 'SHELL=/bin/sh BUN_INSTALL=' "$name"
   expect_output 'bun add -g --no-cache docks-kit@latest' "$name"
   expect_output 'docks-kit sync' "$name"
@@ -192,6 +190,8 @@ test_macos_arm64() {
   expect_output '[dry-run] brew install --cask docker-desktop' "$name"
   expect_output '[dry-run] brew install --cask tailscale-app' "$name"
   expect_output '[dry-run] brew install --cask github' "$name"
+  expect_output 'mise-install.sh' "$name"
+  expect_output 'use -g node@lts' "$name"
   expect_output 'bun add -g --no-cache docks-kit@latest' "$name"
   expect_output 'docks-kit sync' "$name"
   expect_no_output 'docks-kit sync omp' "$name"
@@ -296,35 +296,38 @@ test_docks_kit_macos_intel() {
   expect_output 'docks-kit sync [docks-kit-sync] (amd64): https://github.com/DocksDocks/docks-kit' "$name"
 }
 
-test_ubuntu_rustdesk_deb() {
-  local name='RustDesk deb URL' amd64_url='' arm64_url=''
+test_ubuntu_wsl() {
+  local name='ubuntu WSL2'
 
-  new_case rustdesk-deb
-  amd64_url="$(
-    PATH="$case_bin:/usr/bin:/bin"
-    # shellcheck disable=SC2034  # Read by sourced lib/core.sh and lib/os/ubuntu.sh.
-    REPO_ROOT="$repo_root" DRY_RUN=1 PLATFORM_ARCH=amd64
-    # shellcheck source=../lib/core.sh
-    . "$repo_root/lib/core.sh"
-    # shellcheck source=../lib/os/ubuntu.sh
-    . "$repo_root/lib/os/ubuntu.sh"
-    rustdesk_deb_url
-  )" || fail "$name (amd64): rustdesk_deb_url exited non-zero"
-  [ "$amd64_url" = 'https://github.com/rustdesk/rustdesk/releases/download/9.9.9/rustdesk-9.9.9-x86_64.deb' ] ||
-    fail "$name (amd64): unexpected URL '$amd64_url'"
+  new_case wsl-status
+  run_installer DOTFILES_OS=ubuntu DOTFILES_ARCH=amd64 DOTFILES_WSL=1 --dry-run status
+  expect_status 0 "$name (status)"
+  expect_no_changes "$name (status)"
+  expect_output 'Platform: ubuntu override (resolute, wsl) amd64' "$name (status)"
+  grep -Eq 'docker[[:space:]]+n/a' "$case_out" || fail "$name: docker not n/a on WSL2"
+  grep -Eq 'docker-rootless[[:space:]]+n/a' "$case_out" || fail "$name: docker-rootless not n/a on WSL2"
+  grep -Eq 'tailscale[[:space:]]+n/a' "$case_out" || fail "$name: tailscale not n/a on WSL2"
+  grep -Eq 'chrome[[:space:]]+n/a' "$case_out" || fail "$name: chrome not n/a on WSL2"
+  grep -Eq 'github-desktop[[:space:]]+n/a' "$case_out" || fail "$name: github-desktop not n/a on WSL2"
+  grep -Eq 'git[[:space:]]+(present|missing)' "$case_out" || fail "$name: git status wrong on WSL2"
 
-  arm64_url="$(
-    PATH="$case_bin:/usr/bin:/bin"
-    # shellcheck disable=SC2034  # Read by sourced lib/core.sh and lib/os/ubuntu.sh.
-    REPO_ROOT="$repo_root" DRY_RUN=1 PLATFORM_ARCH=arm64
-    # shellcheck source=../lib/core.sh
-    . "$repo_root/lib/core.sh"
-    # shellcheck source=../lib/os/ubuntu.sh
-    . "$repo_root/lib/os/ubuntu.sh"
-    rustdesk_deb_url
-  )" || fail "$name (arm64): rustdesk_deb_url exited non-zero"
-  [ "$arm64_url" = 'https://github.com/rustdesk/rustdesk/releases/download/9.9.9/rustdesk-9.9.9-aarch64.deb' ] ||
-    fail "$name (arm64): unexpected URL '$arm64_url'"
+  new_case wsl-dry-run
+  run_installer DOTFILES_OS=ubuntu DOTFILES_ARCH=amd64 DOTFILES_WSL=1 --dry-run
+  expect_status 0 "$name (all)"
+  expect_no_changes "$name (all)"
+  expect_output 'docker (n/a)' "$name (all)"
+  expect_output 'docker-rootless (n/a)' "$name (all)"
+  expect_output 'tailscale (n/a)' "$name (all)"
+  expect_output 'chrome (n/a)' "$name (all)"
+  expect_output 'mise-install.sh' "$name (all)"
+  expect_output 'claude-install.sh' "$name (all)"
+  expect_no_output 'tailscale-archive-keyring' "$name (all)"
+  expect_no_output 'Failed' "$name (all)"
+
+  new_case wsl-macos-guard
+  run_installer DOTFILES_OS=macos DOTFILES_WSL=1 --dry-run list
+  expect_status 1 "$name (macos guard)"
+  expect_output 'DOTFILES_WSL=1 requires ubuntu' "$name (macos guard)"
 }
 
 test_status_command() {
@@ -373,7 +376,8 @@ test_package_groups() {
   expect_output 'docks-kit sync' "$name (@core @agents)"
   expect_output 'claude-install.sh' "$name (@core @agents)"
   expect_no_output 'google-chrome' "$name (@core @agents)"
-  expect_no_output 'discord' "$name (@core @agents)"
+  expect_no_output 'github-desktop' "$name (@core @agents)"
+  expect_no_output 'brew install --cask github' "$name (@core @agents)"
 
   new_case group-desktop
   write_brew_stub "$case_bin/brew" "$case_marker"
@@ -381,7 +385,7 @@ test_package_groups() {
   expect_status 0 "$name (@desktop)"
   expect_no_changes "$name (@desktop)"
   expect_output '[dry-run] brew install --cask google-chrome' "$name (@desktop)"
-  expect_output '[dry-run] brew install --cask parsec' "$name (@desktop)"
+  expect_output '[dry-run] brew install --cask github' "$name (@desktop)"
   expect_no_output '[dry-run] brew install gh' "$name (@desktop)"
   expect_no_output 'uv-install.sh' "$name (@desktop)"
 }
@@ -406,9 +410,7 @@ test_status_platform_accuracy() {
   new_case status-ubuntu-arm64
   run_installer DOTFILES_OS=ubuntu DOTFILES_ARCH=arm64 --dry-run status
   expect_status 0 "$name (ubuntu arm64)"
-  expect_no_output_regex '^[[:space:]]*discord[[:space:]]+missing' "$name (ubuntu arm64)"
-  grep -Eq 'discord[[:space:]]+unsupported' "$case_out" || fail "$name: discord not unsupported on ubuntu arm64"
-  grep -Eq 'parsec[[:space:]]+unsupported' "$case_out" || fail "$name: parsec not unsupported on ubuntu arm64"
+  grep -Eq 'github-desktop[[:space:]]+n/a' "$case_out" || fail "$name: github-desktop not n/a on ubuntu arm64"
   grep -Eq 'docks-kit-sync[[:space:]]+sync' "$case_out" || fail "$name: docks-kit-sync not sync"
 
   new_case status-macos-intel
@@ -427,7 +429,7 @@ test_guards
 test_tern_hint
 test_omp_binary
 test_docks_kit_macos_intel
-test_ubuntu_rustdesk_deb
+test_ubuntu_wsl
 test_status_command
 test_package_groups
 test_configs_command

@@ -435,70 +435,16 @@ deb_spec() {
       deb_pkg='google-chrome-stable'
       deb_archs='amd64 arm64'
       ;;
-    discord)
-      deb_pkg='discord'
-      deb_archs='amd64'
-      ;;
-    parsec)
-      deb_pkg='parsec'
-      deb_archs='amd64'
-      ;;
-    rustdesk)
-      deb_pkg='rustdesk'
-      deb_archs='amd64 arm64'
-      ;;
     *)
       return 1
       ;;
   esac
-}
-
-# Prints the .deb URL of the latest RustDesk release for PLATFORM_ARCH.
-# The release also has assets such as rustdesk-<tag>-x86_64-sciter.deb and
-# rustdesk-unattended-wayland-<tag>-x86_64.deb, so the asset name must match
-# exactly.
-rustdesk_deb_url() {
-  local json tag asset suffix
-  local tag_re='"tag_name"[[:space:]]*:[[:space:]]*"([^"]+)"'
-
-  case "$PLATFORM_ARCH" in
-    amd64) suffix='x86_64' ;;
-    arm64) suffix='aarch64' ;;
-    *) return "$RC_UNSUPPORTED" ;;
-  esac
-  if ! json="$(fetch 'https://api.github.com/repos/rustdesk/rustdesk/releases/latest')"; then
-    warn 'cannot read the latest RustDesk release from the GitHub API'
-    return 1
-  fi
-  if ! [[ "$json" =~ $tag_re ]]; then
-    warn 'the GitHub API answer has no RustDesk tag_name'
-    return 1
-  fi
-  tag="${BASH_REMATCH[1]}"
-  case "$tag" in
-    *[!0-9A-Za-z._-]*)
-      warn "unexpected RustDesk release tag: $tag"
-      return 1
-      ;;
-  esac
-  asset="rustdesk-$tag-$suffix.deb"
-  case "$json" in
-    *"/$asset\""*) ;;
-    *)
-      warn "RustDesk release $tag has no asset $asset"
-      return 1
-      ;;
-  esac
-  printf '%s\n' "https://github.com/rustdesk/rustdesk/releases/download/$tag/$asset"
 }
 
 # Prints the download URL of <deb_id> for PLATFORM_ARCH.
 deb_url() {
   case "$1" in
     chrome) printf '%s\n' "https://dl.google.com/linux/direct/google-chrome-stable_current_$PLATFORM_ARCH.deb" ;;
-    discord) printf '%s\n' 'https://discord.com/api/download?platform=linux&format=deb' ;;
-    parsec) printf '%s\n' 'https://builds.parsec.app/package/parsec-linux.deb' ;;
-    rustdesk) rustdesk_deb_url ;;
     *) return 1 ;;
   esac
 }

@@ -17,7 +17,7 @@ php|PHP (distro default, 8.5 on 26.04)|-|apt php-cli php-curl php-mbstring php-x
 composer|Composer|composer|tool composer|formula composer|https://getcomposer.org/download/|core
 uv|uv|-|tool uv|tool uv|https://docs.astral.sh/uv/getting-started/installation/|core
 python|Python (latest stable, uv)|-|tool python|tool python|https://www.python.org/downloads/|core
-node|Node.js LTS (nvm)|-|tool node|tool node|https://github.com/nvm-sh/nvm#installing-and-updating|core
+node|Node.js LTS (mise)|-|tool node|tool node|https://mise.jdx.dev/installing-mise.html|core
 bun|Bun|-|tool bun|tool bun|https://bun.com/docs/installation|core
 pnpm|pnpm|-|tool pnpm|tool pnpm|https://pnpm.io/installation|core
 pnpm-store|pnpm global virtual store|-|tool pnpm_store|tool pnpm_store|https://pnpm.io/settings/node-modules|core
@@ -31,11 +31,7 @@ docker|Docker Engine|-|apt_repo docker docker-ce docker-ce-cli containerd.io doc
 docker-rootless|Docker rootless mode|-|tool docker_rootless|n/a|https://docs.docker.com/engine/security/rootless/|core
 tailscale|Tailscale|-|apt_repo tailscale tailscale tailscale-archive-keyring|cask tailscale-app Tailscale.app|https://tailscale.com/download|core
 chrome|Google Chrome|google-chrome|deb chrome|cask google-chrome Google Chrome.app|https://www.google.com/chrome/|desktop
-discord|Discord|discord|deb discord|cask discord Discord.app|https://discord.com/download|desktop
 github-desktop|GitHub Desktop|-|n/a|cask github GitHub Desktop.app|https://desktop.github.com/download/|desktop
-vlc|VLC|vlc|apt vlc|cask vlc VLC.app|https://www.videolan.org/vlc/|desktop
-rustdesk|RustDesk|rustdesk|deb rustdesk|cask rustdesk RustDesk.app|https://rustdesk.com/download|desktop
-parsec|Parsec|parsecd|deb parsec|cask parsec Parsec.app|https://parsec.app/downloads|desktop
 EOF
 }
 
@@ -130,13 +126,34 @@ registry_group_ids() {
   done < <(registry_rows)
 }
 
-# The spec of the row from registry_lookup for PLATFORM_OS.
-registry_spec() {
+# Packages managed on the Windows host when running inside WSL2.
+registry_wsl_na() {
+  case "$1" in
+    docker | docker-rootless | tailscale | chrome) return 0 ;;
+    *) return 1 ;;
+  esac
+}
+
+# Effective spec for <id> on PLATFORM_OS (takes PLATFORM_WSL into account).
+registry_row_spec() {
+  local id="$1" ubuntu="$2" macos="$3"
+
   case "$PLATFORM_OS" in
-    ubuntu) printf '%s\n' "$ROW_UBUNTU" ;;
-    macos) printf '%s\n' "$ROW_MACOS" ;;
+    ubuntu)
+      if [ "${PLATFORM_WSL:-0}" = 1 ] && registry_wsl_na "$id"; then
+        printf 'n/a\n'
+      else
+        printf '%s\n' "$ubuntu"
+      fi
+      ;;
+    macos) printf '%s\n' "$macos" ;;
     *) die "unknown platform: $PLATFORM_OS" ;;
   esac
+}
+
+# The spec of the row from registry_lookup for PLATFORM_OS.
+registry_spec() {
+  registry_row_spec "$ROW_ID" "$ROW_UBUNTU" "$ROW_MACOS"
 }
 
 # Split "<method> <args...>" into SPEC_METHOD and SPEC_ARGS. A cask spec has
@@ -157,14 +174,12 @@ registry_parse_spec() {
 }
 
 registry_list() {
-  local id label bin ubuntu macos link groups method
+  local id label bin ubuntu macos link groups spec method
 
   printf '%-16s %-8s %-30s %s\n' ID GROUP LABEL "METHOD ($PLATFORM_OS)"
   while IFS='|' read -r id label bin ubuntu macos link groups; do
-    case "$PLATFORM_OS" in
-      ubuntu) method="${ubuntu%% *}" ;;
-      *) method="${macos%% *}" ;;
-    esac
+    spec="$(registry_row_spec "$id" "$ubuntu" "$macos")"
+    method="${spec%% *}"
     if [ "$method" = - ]; then
       method='unsupported'
     fi
@@ -196,10 +211,7 @@ registry_status() {
 
   printf '  %-16s %-13s %-8s %s\n' ID STATUS GROUP LABEL
   while IFS='|' read -r id label bin ubuntu macos link groups; do
-    case "$PLATFORM_OS" in
-      ubuntu) spec="$ubuntu" ;;
-      *) spec="$macos" ;;
-    esac
+    spec="$(registry_row_spec "$id" "$ubuntu" "$macos")"
     case "$spec" in
       -)
         status='unsupported'

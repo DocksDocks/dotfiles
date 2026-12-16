@@ -1,7 +1,7 @@
 # Dotfiles
 
-A Bash installer and a shared shell profile for development machines on Ubuntu
-and macOS.
+A Bash installer and shared shell profile for development machines on Ubuntu,
+WSL2 (Ubuntu), and macOS.
 
 `install.sh` detects the operating system and the CPU architecture. Then it
 installs the packages of a registry through one adapter per operating system.
@@ -75,17 +75,20 @@ On macOS, use `shasum -a 256 --check --ignore-missing SHA256SUMS`.
 
 | Platform | Architectures | Package manager |
 | --- | --- | --- |
-| Ubuntu 26.04 or later | amd64, arm64 | apt, vendor apt repositories, vendor `.deb` files |
+| Ubuntu 26.04 or later (including WSL2) | amd64, arm64 | apt, vendor apt repositories, vendor `.deb` files |
 | macOS | arm64 (Apple Silicon), Intel | Homebrew formulae and casks |
 
 On other platforms, the installer stops with an error.
 
+- **WSL2 (Ubuntu 26.04+):** detected automatically via `WSL_DISTRO_NAME`,
+  `WSL_INTEROP`, or `/proc/sys/kernel/osrelease`. Host-managed packages
+  (`docker`, `docker-rootless`, `tailscale`, `chrome`) become `n/a`.
 - **Intel Macs:** the official Homebrew installer does not support Intel. The
   installer uses a `brew` that is already present. Without `brew`, it reports
   each Homebrew item as unsupported. The tools with their own vendor installer
-  (uv, Python, Node.js, Bun, pnpm, omp, Claude Code, Codex CLI, Antigravity CLI)
-  do not need Homebrew. `docks-kit` supports Linux and Apple Silicon macOS (not
-  Intel Macs).
+  (uv, Python, mise / Node.js, Bun, pnpm, omp, Claude Code, Codex CLI,
+  Antigravity CLI) do not need Homebrew. `docks-kit` supports Linux and Apple
+  Silicon macOS (not Intel Macs).
 - **Rosetta 2 terminal on Apple Silicon:** the installer restarts itself as
   native arm64 code, because Homebrew does not run under Rosetta.
 - **Bash:** all scripts run on Bash 3.2, the Bash that macOS ships. `xfce.sh`
@@ -125,9 +128,10 @@ the installer prepares the system. On Ubuntu, it installs `ca-certificates`,
 `curl`, and `unzip`. On Apple Silicon, it installs Homebrew when `brew` is
 missing.
 
-For tests, `DOTFILES_OS` (`ubuntu` or `macos`) and `DOTFILES_ARCH` (`amd64` or
-`arm64`) replace the detected platform. The installer accepts them only with
-`--dry-run`, `configs`, or `shell`.
+For tests, `DOTFILES_OS` (`ubuntu` or `macos`), `DOTFILES_ARCH` (`amd64` or
+`arm64`), and `DOTFILES_WSL` (`0` or `1`, Ubuntu only) replace the detected
+platform. The installer accepts them only with `--dry-run`, `configs`, or
+`shell`.
 
 Rootless Docker needs a login session of your user. Run the installer from a
 desktop terminal or an SSH login, not through `sudo` or `su`.
@@ -148,7 +152,7 @@ apply to the platform.
 | `composer` | `core` | tool `composer` | formula `composer` | Ubuntu: official installer with signature check, into `~/.local/bin` |
 | `uv` | `core` | tool `uv` | tool `uv` | Official installer, into `~/.local/bin` |
 | `python` | `core` | tool `python` | tool `python` | Latest stable CPython through uv, as the default `python3` |
-| `node` | `core` | tool `node` | tool `node` | Node.js LTS through nvm, in `~/.nvm` |
+| `node` | `core` | tool `node` | tool `node` | Node.js LTS through `mise` (`mise use -g node@lts`), binary in `~/.local/bin/mise` |
 | `bun` | `core` | tool `bun` | tool `bun` | Official installer, into `~/.bun` |
 | `pnpm` | `core` | tool `pnpm` | tool `pnpm` | Official installer, into `PNPM_HOME` |
 | `pnpm-store` | `core` | tool `pnpm_store` | tool `pnpm_store` | Sets the pnpm global virtual store |
@@ -158,15 +162,11 @@ apply to the platform.
 | `claude` | `agents` | tool `claude` | tool `claude` | Official native installer, into `~/.local/bin` |
 | `codex` | `agents` | tool `codex` | tool `codex` | Official standalone installer, into `~/.local/bin` |
 | `agy` | `agents` | tool `agy` | tool `agy` | Official native installer, into `~/.local/bin` |
-| `docker` | `core` | apt repository `docker` | cask `docker-desktop` | Ubuntu: Docker Engine for rootless mode |
-| `docker-rootless` | `core` | tool `docker_rootless` | n/a | Ubuntu: rootless daemon for the current user |
-| `tailscale` | `core` | apt repository `tailscale` | cask `tailscale-app` | |
-| `chrome` | `desktop` | `.deb` `chrome` | cask `google-chrome` | |
-| `discord` | `desktop` | `.deb` `discord` | cask `discord` | Ubuntu: amd64 only |
+| `docker` | `core` | apt repository `docker` | cask `docker-desktop` | Ubuntu: Docker Engine for rootless mode; WSL2: `n/a` |
+| `docker-rootless` | `core` | tool `docker_rootless` | n/a | Ubuntu: rootless daemon for the current user; WSL2: `n/a` |
+| `tailscale` | `core` | apt repository `tailscale` | cask `tailscale-app` | WSL2: `n/a` |
+| `chrome` | `desktop` | `.deb` `chrome` | cask `google-chrome` | WSL2: `n/a` |
 | `github-desktop` | `desktop` | n/a | cask `github` | GitHub publishes no Linux build |
-| `vlc` | `desktop` | apt `vlc` | cask `vlc` | |
-| `rustdesk` | `desktop` | `.deb` `rustdesk` | cask `rustdesk` | |
-| `parsec` | `desktop` | `.deb` `parsec` | cask `parsec` | Ubuntu: amd64 only |
 
 Methods: `apt` installs from the Ubuntu archive. `apt_repo` first adds the
 vendor key and apt source. `deb` downloads a vendor `.deb` file. `formula` and
@@ -208,18 +208,18 @@ the file to each rc file: `~/.bashrc` on Ubuntu, `~/.zshrc` and
 `# <<< docks profile <<<`. The installer does not change an rc file that
 already has the block.
 
-The profile sets `PATH`, `NVM_DIR`, `BUN_INSTALL`, `PNPM_HOME`, and other tool
-variables. It puts the default `nvm` Node.js binary on `PATH` immediately and
-lazy-loads `nvm.sh` on the first `nvm` invocation to keep shell startup fast. It
-also loads `~/.config/secrets.env` when that file exists. Keep tokens in that
-file, never in the repository.
+The profile sets `PATH`, `BUN_INSTALL`, `PNPM_HOME`, and other tool variables. It
+puts `~/.local/share/mise/shims` on `PATH` immediately (covering POSIX `sh` and
+non-interactive shells) and runs `mise activate` in interactive `bash` and
+`zsh` sessions. It also loads `~/.config/secrets.env` when that file exists.
+Keep tokens in that file, never in the repository.
 
 - After a change to `shell/`, run `./install.sh shell`. It replaces
   `~/.docks_profile` without a backup. Do not edit that file by hand.
 - To unlink the profile, delete the block from the rc file.
-- The installer warns when an rc file sets `NVM_DIR`, `PNPM_HOME`,
-  `BUN_INSTALL`, `DOCKER_HOST`, or `ANDROID_HOME` outside the block. Remove
-  these duplicates by hand.
+- The installer warns when an rc file sets `PNPM_HOME`, `BUN_INSTALL`,
+  `DOCKER_HOST`, or `ANDROID_HOME` outside the block. Remove these duplicates
+  by hand.
 
 ## After the installation
 
@@ -353,6 +353,6 @@ Run the full lint, pre-commit, and test suite from the repository root with
 | `tests/check.sh` | Shared runner for `shellcheck`, `.githooks/pre-commit --all`, and all suites (`--lint`, `--test`) |
 | `tests/repo-hygiene.sh` | Static safety, Bash 3.2, shellcheck reason, docs, and workflow pin checks |
 | `tests/install-dry-run.sh` | Dry runs of the installer across platforms, groups, `configs`, and `status` |
-| `tests/shell-profile.sh` | The rc block, lazy nvm loading, and the shell profile |
+| `tests/shell-profile.sh` | The rc block, `mise` shims/activation, and the shell profile |
 | `tests/agent-configs.sh` | Raw agent config syntax, installs, `merge-json`, backups, and dry-run isolation |
 | `tests/bootstrap.sh` | The release bootstrap: a local archive, cache reuse, `file` and `curl \| bash` forms, integrity failures, and the unrendered template |

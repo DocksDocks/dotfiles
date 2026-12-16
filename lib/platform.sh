@@ -10,6 +10,7 @@ PLATFORM_OS=''
 PLATFORM_ARCH=''
 PLATFORM_VERSION=''
 PLATFORM_CODENAME=''
+PLATFORM_WSL=0
 
 # Read one key from os-release without sourcing it, so that the file cannot
 # run code or change variables of this script.
@@ -84,6 +85,17 @@ platform_detect_macos() {
   PLATFORM_CODENAME=''
 }
 
+platform_detect_wsl() {
+  if [ -n "${WSL_DISTRO_NAME:-}" ] || [ -n "${WSL_INTEROP:-}" ]; then
+    return 0
+  fi
+  if [ -r /proc/sys/kernel/osrelease ] &&
+    grep -Eiq 'microsoft|wsl' /proc/sys/kernel/osrelease; then
+    return 0
+  fi
+  return 1
+}
+
 platform_detect_os() {
   local kernel
 
@@ -128,17 +140,18 @@ platform_override_arch() {
   esac
 }
 
-# The DOTFILES_OS and DOTFILES_ARCH overrides are a test seam. A real install
-# with a false platform would install wrong packages, so the overrides work
-# only in dry-run or for commands that install no packages (configs, shell).
+# The DOTFILES_OS, DOTFILES_ARCH, and DOTFILES_WSL overrides are a test seam. A
+# real install with a false platform would install wrong packages, so the
+# overrides work only in dry-run or for commands that install no packages
+# (configs, shell).
 detect_platform() {
-  local command="${1:-}" os_override="${DOTFILES_OS:-}" arch_override="${DOTFILES_ARCH:-}"
+  local command="${1:-}" os_override="${DOTFILES_OS:-}" arch_override="${DOTFILES_ARCH:-}" wsl_override="${DOTFILES_WSL:-}"
 
-  if [ -n "$os_override" ] || [ -n "$arch_override" ]; then
+  if [ -n "$os_override" ] || [ -n "$arch_override" ] || [ -n "$wsl_override" ]; then
     if [ "$DRY_RUN" != 1 ] && [ "$command" != shell ] && [ "$command" != configs ]; then
       die 'platform override requires --dry-run'
     fi
-    warn "platform override is active: DOTFILES_OS='$os_override' DOTFILES_ARCH='$arch_override'"
+    warn "platform override is active: DOTFILES_OS='$os_override' DOTFILES_ARCH='$arch_override' DOTFILES_WSL='$wsl_override'"
   fi
   if [ -n "$os_override" ]; then
     platform_override_os "$os_override"
@@ -150,12 +163,31 @@ detect_platform() {
   else
     platform_detect_arch
   fi
+  if [ -n "$wsl_override" ]; then
+    case "$wsl_override" in
+      0 | 1) ;;
+      *) die "DOTFILES_WSL must be 0 or 1; found '$wsl_override'" ;;
+    esac
+    if [ "$wsl_override" = 1 ] && [ "$PLATFORM_OS" != ubuntu ]; then
+      die 'DOTFILES_WSL=1 requires ubuntu'
+    fi
+    PLATFORM_WSL="$wsl_override"
+  elif [ "$PLATFORM_OS" = ubuntu ] && [ -z "$os_override" ] && platform_detect_wsl; then
+    PLATFORM_WSL=1
+  else
+    PLATFORM_WSL=0
+  fi
 }
 
-# One line such as "ubuntu 26.04 (resolute) amd64".
+# One line such as "ubuntu 26.04 (resolute) amd64" or
+# "ubuntu 26.04 (resolute, wsl) amd64".
 platform_describe() {
   if [ -n "$PLATFORM_CODENAME" ]; then
-    printf '%s %s (%s) %s\n' "$PLATFORM_OS" "$PLATFORM_VERSION" "$PLATFORM_CODENAME" "$PLATFORM_ARCH"
+    if [ "$PLATFORM_WSL" = 1 ]; then
+      printf '%s %s (%s, wsl) %s\n' "$PLATFORM_OS" "$PLATFORM_VERSION" "$PLATFORM_CODENAME" "$PLATFORM_ARCH"
+    else
+      printf '%s %s (%s) %s\n' "$PLATFORM_OS" "$PLATFORM_VERSION" "$PLATFORM_CODENAME" "$PLATFORM_ARCH"
+    fi
   else
     printf '%s %s %s\n' "$PLATFORM_OS" "$PLATFORM_VERSION" "$PLATFORM_ARCH"
   fi

@@ -140,7 +140,7 @@ docker_explain_setup_failure() {
 }
 
 # Runs the official setup tool as the current user. The minimal PATH keeps
-# user tool paths (nvm, bun) out of the generated unit file.
+# user tool paths (mise, bun) out of the generated unit file.
 docker_rootless_setup() {
   local user="$1"
 

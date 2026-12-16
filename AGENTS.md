@@ -16,8 +16,9 @@ describes the installer, the package registry, and the shell profile.
 - `install.sh` reads `$HOME` exactly once and validates it into `USER_HOME`.
   All other installer code uses `USER_HOME`. The `shell/*.sh` profile files are
   the exception: they run in the interactive shell of the user and use `$HOME`.
-- User-level installs go under `USER_HOME` (`~/.local/bin`, `~/.bun`, `~/.nvm`,
-  `PNPM_HOME`). Never copy a binary into `/usr/bin` by hand.
+- User-level installs go under `USER_HOME` (`~/.local/bin`, `~/.bun`,
+  `~/.local/share/mise`, `PNPM_HOME`). Never copy a binary into `/usr/bin` by
+  hand.
 - Vendor installers must not edit shell rc files. Set the vendor option that
   stops the edit. Only `lib/shell.sh` changes rc files.
 - Every change goes through `run`, `run_sudo`, or `download`, so that

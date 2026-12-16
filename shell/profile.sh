@@ -59,9 +59,10 @@ alias clauded='claude --dangerously-skip-permissions'
 alias claude='claude --thinking-display summarized'
 alias pf='cd "$HOME/projects"'
 
-# PATH. The last prepend wins: bun > pnpm > ~/.local/bin > opencode.
+# PATH. The last prepend wins: bun > pnpm > ~/.local/bin > mise/shims > opencode.
 export BUN_INSTALL="$HOME/.bun"
 _dotfiles_path_prepend "$HOME/.opencode/bin"
+_dotfiles_path_prepend "$HOME/.local/share/mise/shims"
 _dotfiles_path_prepend "$HOME/.local/bin"
 if [ -n "${PNPM_HOME:-}" ]; then
   _dotfiles_path_prepend "$PNPM_HOME/bin"
@@ -69,58 +70,18 @@ fi
 _dotfiles_path_prepend "$BUN_INSTALL/bin"
 export PATH
 
-# nvm (put the default Node on PATH immediately; load nvm.sh on first nvm call)
-export NVM_DIR="$HOME/.nvm"
-_dotfiles_nvm_bin=''
-if [ -s "$NVM_DIR/nvm.sh" ]; then
-  _dotfiles_nvm_alias='default'
-  _dotfiles_nvm_hops=0
-  while [ "$_dotfiles_nvm_hops" -lt 8 ] && [ -r "$NVM_DIR/alias/$_dotfiles_nvm_alias" ]; do
-    _dotfiles_nvm_next=''
-    IFS= read -r _dotfiles_nvm_next <"$NVM_DIR/alias/$_dotfiles_nvm_alias" || [ -n "$_dotfiles_nvm_next" ] || break
-    _dotfiles_nvm_alias="$_dotfiles_nvm_next"
-    _dotfiles_nvm_hops=$((_dotfiles_nvm_hops + 1))
-  done
-  if [ -n "${_dotfiles_nvm_alias:-}" ] && [ -d "$NVM_DIR/versions/node/$_dotfiles_nvm_alias/bin" ]; then
-    _dotfiles_nvm_bin="$NVM_DIR/versions/node/$_dotfiles_nvm_alias/bin"
-  else
-    case "${_dotfiles_nvm_alias:-}" in
-      v[0-9]*)
-        _dotfiles_nvm_ver="$(
-          find "$NVM_DIR/versions/node" -maxdepth 1 -mindepth 1 2>/dev/null |
-            sed 's#.*/##' |
-            awk -v p="$_dotfiles_nvm_alias" '$0 == p || index($0, p ".") == 1' |
-            LC_ALL=C sort -t. -k1.2,1n -k2,2n -k3,3n |
-            tail -n 1
-        )"
-        if [ -n "$_dotfiles_nvm_ver" ] && [ -d "$NVM_DIR/versions/node/$_dotfiles_nvm_ver/bin" ]; then
-          _dotfiles_nvm_bin="$NVM_DIR/versions/node/$_dotfiles_nvm_ver/bin"
-        fi
-        ;;
-    esac
-  fi
-  if [ -n "$_dotfiles_nvm_bin" ]; then
-    _dotfiles_path_prepend "$_dotfiles_nvm_bin"
-    export PATH
-    nvm() {
-      unset -f nvm
-      # shellcheck source=/dev/null # nvm is installed at run time.
-      . "$NVM_DIR/nvm.sh"
-      if [ -n "${BASH_VERSION:-}" ] && [ -s "$NVM_DIR/bash_completion" ]; then
-        # shellcheck source=/dev/null # nvm is installed at run time.
-        . "$NVM_DIR/bash_completion"
+# mise interactive activation (shims above cover POSIX sh and non-interactive shells)
+case "$-" in
+  *i*)
+    if command -v mise >/dev/null 2>&1; then
+      if [ -n "${ZSH_VERSION:-}" ]; then
+        eval "$(mise activate zsh)"
+      elif [ -n "${BASH_VERSION:-}" ]; then
+        eval "$(mise activate bash)"
       fi
-      nvm "$@"
-    }
-  else
-    # shellcheck source=/dev/null # nvm is installed at run time.
-    . "$NVM_DIR/nvm.sh"
-    if [ -n "${BASH_VERSION:-}" ] && [ -s "$NVM_DIR/bash_completion" ]; then
-      # shellcheck source=/dev/null # nvm is installed at run time.
-      . "$NVM_DIR/bash_completion"
     fi
-  fi
-fi
+    ;;
+esac
 
 # rokit
 if [ -r "$HOME/.rokit/env" ]; then
@@ -128,5 +89,5 @@ if [ -r "$HOME/.rokit/env" ]; then
   . "$HOME/.rokit/env"
 fi
 
-unset _dotfiles_path _dotfiles_nvm_alias _dotfiles_nvm_next _dotfiles_nvm_hops _dotfiles_nvm_bin _dotfiles_nvm_ver
+unset _dotfiles_path
 unset -f _dotfiles_path_prepend _dotfiles_path_append
