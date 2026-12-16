@@ -6,13 +6,16 @@ describes the installer, the package registry, and the shell profile.
 ## Safety
 
 - The scripts never delete or move a file. Do not add `rm`, `mv`, or
-  `find -delete` to `install.sh`, `lib/`, or `shell/`.
+  `find -delete` to `install.sh`, `lib/`, `shell/`, or `release/bootstrap.sh`,
+  and do not add `Remove-Item`, `Move-Item`, `del`, `rm`, `mv`, `ri`, or `mi` to
+  `install.ps1`, `shell/profile.ps1`, or `release/bootstrap.ps1`.
 - Before code replaces or changes an existing file, it calls `backup_file` (or
-  `backup_file_sudo`). That function copies the file to
-  `<file>.backup.<RUN_TIMESTAMP>` (`backup_file_sudo` adds `.bak`, which apt
-  ignores silently). One timestamp applies to the whole run. The exception is
-  `~/.docks_profile`: the installer generates it from `shell/`, so it replaces
-  the file without a backup.
+  `backup_file_sudo`) on Unix, or `Backup-TargetFile` on Windows. Those
+  functions copy the file to `<file>.backup.<RUN_TIMESTAMP>` (`backup_file_sudo`
+  adds `.bak`, which apt ignores silently). One timestamp applies to the whole
+  run. The exception is `~/.docks_profile` (`~\.docks_profile.ps1`): the
+  installer generates it from `shell/`, so it replaces the file without a
+  backup.
 - `install.sh` reads `$HOME` exactly once and validates it into `USER_HOME`.
   All other installer code uses `USER_HOME`. The `shell/*.sh` profile files are
   the exception: they run in the interactive shell of the user and use `$HOME`.
@@ -63,10 +66,11 @@ targeted `# shellcheck disable=SCxxxx` comment needs a one-line reason.
   contains the SHA-256 of its archive. To fix a release, publish a new version.
 - The build job keeps read-only permissions. Only the publish job has write
   permissions, and it runs no repository code.
-- `release/bootstrap.sh` must keep the SHA-256 check: it never unpacks or runs
-  an archive whose SHA-256 is different from the embedded value. It downloads
-  only over HTTPS (the `DOTFILES_RELEASE_URL` test seam also accepts a
-  `file://` URL), never from a branch, and never uses `rm` or `mv`.
+- `release/bootstrap.sh` and `release/bootstrap.ps1` must keep the SHA-256 check:
+  they never unpack or run an archive whose SHA-256 differs from the embedded
+  value. Downloads require HTTPS (the `DOTFILES_RELEASE_URL` test seam also
+  accepts a `file:///` URL), never run from a branch, and never delete or move
+  files.
 - Every action in `.github/workflows/` stays pinned to a full commit SHA, with
   the version in a comment. Dependabot updates the pins. Keep the
   `permissions` to the minimum, and pass inputs to `run:` steps only through
@@ -90,20 +94,23 @@ dry-run mode. A second run on a complete machine changes nothing.
 ## Adding a package
 
 1. Add a row to the heredoc in `registry_rows` in `lib/registry.sh`:
-   `id|label|bin|ubuntu spec|macos spec|link|groups`. The row position is the
-   install order. Write `-` for an unsupported platform and `n/a` for a platform
-   where the package does not apply. `groups` is a space-separated list from
-   `core`, `agents`, and `desktop`.
-2. Use an existing method (`apt`, `apt_repo`, `deb`, `formula`, `cask`) when one
-   fits. Otherwise add a `method_<m>_present` and `method_<m>_install` pair to
-   the adapter in `lib/os/`, or write a `tool <name>` spec and add a
-   `tool_<name>_present` and `tool_<name>_install` pair in
-   `lib/tools/<name>.sh`. Optional `method_<m>_supported` / `tool_<name>_supported`
-   and `tool_<name>_is_sync` hooks refine `./install.sh status`.
+   `id|label|bin|ubuntu spec|macos spec|link|groups` and add the matching entry
+   in the exact same position to `$Registry` in `install.ps1` (enforced by
+   `tests/repo-hygiene.sh`). Write `-` for an unsupported platform and `n/a` for
+   a platform where the package does not apply. `groups` is a space-separated
+   list from `core`, `agents`, and `desktop`.
+2. Use an existing method (`apt`, `apt_repo`, `deb`, `formula`, `cask`, `winget`)
+   when one fits. Otherwise add a `method_<m>_present` and `method_<m>_install`
+   pair to the adapter in `lib/os/`, or write a `tool <name>` spec and add a
+   `tool_<name>_present` and `tool_<name>_install` pair in `lib/tools/<name>.sh`
+   (and matching PowerShell handlers in `install.ps1`). Optional
+   `method_<m>_supported` / `tool_<name>_supported` and `tool_<name>_is_sync`
+   hooks refine `./install.sh status`.
 3. An install function returns 0 on success, 1 on failure, `RC_UNSUPPORTED`
    (3) when the platform or the architecture is not supported, and
    `RC_SYNCED` (4) when a step that runs on every run (such as
    `docks-kit sync`) finished. The summary does not count a sync as new.
 4. Run `bash tests/check.sh` (which runs `shellcheck -x`,
-   `.githooks/pre-commit --all`, and all test suites).
+   `.githooks/pre-commit --all`, and all test suites) and keep
+   `tests/windows.ps1` updated for Windows changes.
 5. Update the package table in `README.md`.

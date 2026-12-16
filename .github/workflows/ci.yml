@@ -52,3 +52,32 @@ jobs:
         run: |
           /bin/bash --version
           /bin/bash tests/check.sh --test
+
+  windows:
+    name: Windows (PowerShell)
+    runs-on: windows-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    steps:
+      - name: Check out the commit
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Check syntax with Windows PowerShell 5.1
+        shell: powershell
+        run: |
+          $ErrorActionPreference = 'Stop'
+          foreach ($f in @('install.ps1', 'shell/profile.ps1', 'release/bootstrap.ps1', 'tests/windows.ps1')) {
+            $tokens = $null
+            $errors = $null
+            $null = [System.Management.Automation.Language.Parser]::ParseFile((Resolve-Path $f).Path, [ref]$tokens, [ref]$errors)
+            if ($errors.Count -gt 0) {
+              throw "PowerShell 5.1 syntax error in ${f}: $($errors[0].Message)"
+            }
+          }
+
+      - name: Run the Windows tests
+        shell: pwsh
+        run: pwsh -NoProfile -ExecutionPolicy Bypass -File tests/windows.ps1

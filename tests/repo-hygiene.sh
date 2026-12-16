@@ -150,12 +150,47 @@ check_workflows() {
   fi
 }
 
+check_powershell_hygiene() {
+  local file matches posix_ids ps_ids
+  local -a ps_files=(
+    "$repo_root/install.ps1"
+    "$repo_root/shell/profile.ps1"
+    "$repo_root/release/bootstrap.ps1"
+  )
+
+  for file in ${ps_files[@]+"${ps_files[@]}"}; do
+    if [ ! -f "$file" ]; then
+      fail "missing PowerShell file: ${file#"$repo_root"/}"
+      continue
+    fi
+    matches="$(
+      strip_comments "$file" |
+        grep -Eiw '(^|[^A-Za-z0-9_-])(Remove-Item|Move-Item|del|rm|mv|ri|mi)([^A-Za-z0-9_-]|$)' || true
+    )"
+    if [ -n "$matches" ]; then
+      fail "forbidden delete/move cmdlet in ${file#"$repo_root"/}: $matches"
+    fi
+  done
+
+  if [ -f "$repo_root/install.ps1" ]; then
+    posix_ids="$(awk '/^registry_rows\(\)/,/^EOF/' "$repo_root/lib/registry.sh" | grep '|' | cut -d'|' -f1)"
+    ps_ids="$(
+      awk '/^\$Registry = @\(/,/^\)/' "$repo_root/install.ps1" |
+        sed -n "s/^[[:space:]]*@{[[:space:]]*Id[[:space:]]*=[[:space:]]*'\([^']*\)'.*/\1/p"
+    )"
+    if [ "$posix_ids" != "$ps_ids" ]; then
+      fail "package registry mismatch between lib/registry.sh and install.ps1"
+    fi
+  fi
+}
+
 check_no_delete_or_move
 check_bash32_compat
 check_shellcheck_disable_reasons
 check_lib_no_home
 check_registry_documented
 check_workflows
+check_powershell_hygiene
 
 if [ "$failures" -ne 0 ]; then
   printf '%s repo-hygiene check(s) failed\n' "$failures" >&2
