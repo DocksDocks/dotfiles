@@ -164,6 +164,7 @@ function Invoke-BootMain {
   }
 }
 
-{
-  Invoke-BootMain -ForwardArgs $args
-}.Invoke()
+& {
+  param([string[]]$Forward)
+  Invoke-BootMain -ForwardArgs $Forward
+} ([string[]]@($args))

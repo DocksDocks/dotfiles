@@ -94,9 +94,9 @@ function Write-Paint {
   param([string]$Code, [string]$Text)
   if ($script:UseColor) {
     $esc = [char]27
-    [Console]::Out.Write("$esc[${Code}m$Text$esc[0m")
+    Write-Host -NoNewline "$esc[${Code}m$Text$esc[0m"
   } else {
-    [Console]::Out.Write($Text)
+    Write-Host -NoNewline $Text
   }
 }
 
@@ -133,7 +133,7 @@ function Add-QuietItem {
   $prefix = 'Already present:'
   if (-not $script:QuietLineOpen) {
     Write-Paint '32' '+'
-    [Console]::Out.Write(' ')
+    Write-Host -NoNewline ' '
     Write-Paint '2' $prefix
     $script:QuietLineOpen = $true
     $script:QuietLineLen = $prefix.Length + 2
@@ -459,13 +459,13 @@ function Parse-InstallerArgs {
   $groups = Get-RegistryGroups
 
   foreach ($arg in $CliArgs) {
-    switch -Exact ($arg) {
-      '-n'        { $script:DryRun = $true; continue }
-      '-DryRun'   { $script:DryRun = $true; continue }
-      '--dry-run' { $script:DryRun = $true; continue }
-      '-h'        { $script:ShowHelp = $true; continue }
-      '-Help'     { $script:ShowHelp = $true; continue }
-      '--help'    { $script:ShowHelp = $true; continue }
+    if ($arg -ceq '-n' -or $arg -ceq '-DryRun' -or $arg -ceq '--dry-run') {
+      $script:DryRun = $true
+      continue
+    }
+    if ($arg -ceq '-h' -or $arg -ceq '-Help' -or $arg -ceq '--help') {
+      $script:ShowHelp = $true
+      continue
     }
     if ($arg.StartsWith('-')) {
       Stop-UsageError "unknown option: $arg"
@@ -526,7 +526,7 @@ function Initialize-Platform {
   }
 
   $defaultProfile = if ($env:USERPROFILE) { $env:USERPROFILE.TrimEnd('\', '/') } else { '' }
-  if ($env:LOCALAPPDATA -and ($script:UserHome -ie $defaultProfile)) {
+  if ($env:LOCALAPPDATA -and ($script:UserHome -ieq $defaultProfile)) {
     $script:UserLocalAppData = $env:LOCALAPPDATA.TrimEnd('\', '/')
   } else {
     $script:UserLocalAppData = Join-Path $script:UserHome 'AppData\Local'
@@ -826,7 +826,7 @@ function Install-ToolPnpm {
 function Test-ToolPnpmStorePresent {
   $pnpm = Find-PnpmCmd
   if (-not $pnpm) { return $false }
-  $val = ''
+  $script:TmpPnpmVal = $null
   $rc = Invoke-Native { $script:TmpPnpmVal = (& $pnpm config get --global virtualStoreType 2>$null) }
   if ($rc -ne 0) { return $false }
   $val = "$($script:TmpPnpmVal)".Trim()
@@ -921,6 +921,7 @@ function Install-ToolDocksKitSync {
     New-Item -ItemType Directory -Path $script:CacheDir -Force | Out-Null
   }
   $dkOutput = @()
+  $script:TmpDkOut = @()
   $rc = Invoke-Native { $script:TmpDkOut = (& docks-kit sync 2>&1) }
   $dkOutput = @($script:TmpDkOut)
   $text = ($dkOutput -join "`n")
@@ -1366,7 +1367,7 @@ function Show-AgentConfigsStatus {
       $state = 'missing'
       $color = '33'
     }
-    [Console]::Out.Write(('  {0,-50} ' -f $dest))
+    Write-Host -NoNewline ('  {0,-50} ' -f $dest)
     Write-Paint $color $state
     Write-Host ''
   }
@@ -1401,7 +1402,8 @@ function Get-ProfileBlockText {
     '',
     $script:ProfileBlockBegin,
     '# Added by the dotfiles installer. Delete this block to unlink ~\.docks_profile.ps1.',
-    '$_dotfilesProfile = Join-Path $HOME ''.docks_profile.ps1''',
+    '$_dotfilesHome = if ($env:DOTFILES_HOME) { $env:DOTFILES_HOME } else { $HOME }',
+    '$_dotfilesProfile = Join-Path $_dotfilesHome ''.docks_profile.ps1''',
     'if (Test-Path -LiteralPath $_dotfilesProfile -PathType Leaf) { . $_dotfilesProfile }',
     $script:ProfileBlockEnd,
     ''
@@ -1509,7 +1511,7 @@ function Show-ShellStatus {
   } else {
     $state = 'outdated'; $color = '33'
   }
-  [Console]::Out.Write(('  {0,-50} ' -f $target))
+  Write-Host -NoNewline ('  {0,-50} ' -f $target)
   Write-Paint $color $state
   Write-Host ''
 
@@ -1519,7 +1521,7 @@ function Show-ShellStatus {
     } else {
       $rState = 'missing'; $rColor = '33'
     }
-    [Console]::Out.Write(('  {0,-50} ' -f $rc))
+    Write-Host -NoNewline ('  {0,-50} ' -f $rc)
     Write-Paint $rColor $rState
     Write-Host ''
   }
@@ -1550,6 +1552,7 @@ function Install-GitHooks {
     return
   }
   $current = ''
+  $script:TmpHook = $null
   $null = Invoke-Native { $script:TmpHook = (git -C $RepoRoot config --local --get core.hooksPath 2>$null) }
   if ($script:TmpHook) { $current = "$($script:TmpHook)".Trim() }
   if ($current -eq '.githooks') {
@@ -1575,6 +1578,7 @@ function Show-HooksStatus {
     $state = 'git missing'; $color = '33'
   } else {
     $current = ''
+    $script:TmpHookSt = $null
     $null = Invoke-Native { $script:TmpHookSt = (git -C $RepoRoot config --local --get core.hooksPath 2>$null) }
     if ($script:TmpHookSt) { $current = "$($script:TmpHookSt)".Trim() }
     if ($current -eq '.githooks') {
@@ -1583,7 +1587,7 @@ function Show-HooksStatus {
       $state = 'not enabled'; $color = '33'
     }
   }
-  [Console]::Out.Write(('  {0,-50} ' -f 'Git hooks'))
+  Write-Host -NoNewline ('  {0,-50} ' -f 'Git hooks')
   Write-Paint $color $state
   Write-Host ''
 }
@@ -1607,7 +1611,7 @@ function Show-TernHint {
 
 function Show-TernStatus {
   if (Test-TernPresent) { $state = 'present'; $color = '32' } else { $state = 'missing'; $color = '33' }
-  [Console]::Out.Write(('  {0,-50} ' -f 'Tern (Stencil Labs)'))
+  Write-Host -NoNewline ('  {0,-50} ' -f 'Tern (Stencil Labs)')
   Write-Paint $color $state
   Write-Host ''
 }
@@ -1639,7 +1643,7 @@ function Show-AllStatus {
     } else {
       $st = 'missing'; $col = '33'
     }
-    [Console]::Out.Write(('  {0,-16} ' -f $row.Id))
+    Write-Host -NoNewline ('  {0,-16} ' -f $row.Id)
     Write-Paint $col ('{0,-13}' -f $st)
     Write-Host (' {0,-8} {1}' -f $row.Group, $row.Label)
   }
@@ -1674,19 +1678,19 @@ function Show-Summary {
   }
   $newCount = 0
   foreach ($status in $order) {
-    $matches = @($script:Results | Where-Object { $_.Status -eq $status })
-    if ($matches.Count -eq 0) { continue }
-    if ($status -eq 'installed' -or $status -eq 'planned') { $newCount += $matches.Count }
+    $groupItems = @($script:Results | Where-Object { $_.Status -eq $status })
+    if ($groupItems.Count -eq 0) { continue }
+    if ($status -eq 'installed' -or $status -eq 'planned') { $newCount += $groupItems.Count }
     $col = Get-StatusColor $status
     Write-Host ''
     if ($compact -contains $status) {
-      Write-Paint $col "$($titles[$status]): $($matches.Count)"
+      Write-Paint $col "$($titles[$status]): $($groupItems.Count)"
       Write-Host ''
       continue
     }
-    Write-Paint "1;$col" "$($titles[$status]) ($($matches.Count)):"
+    Write-Paint "1;$col" "$($titles[$status]) ($($groupItems.Count)):"
     Write-Host ''
-    foreach ($item in $matches) {
+    foreach ($item in $groupItems) {
       $line = "  - $($item.Label) [$($item.Id)]"
       if (-not [string]::IsNullOrEmpty($item.Detail)) { $line += " ($($item.Detail))" }
       if (($status -eq 'failed' -or $status -eq 'unsupported') -and -not [string]::IsNullOrEmpty($item.Link) -and $item.Link -ne '-') {

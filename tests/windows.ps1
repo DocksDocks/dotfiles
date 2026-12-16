@@ -10,6 +10,7 @@ $ShellExe = (Get-Process -Id $PID).Path
 $Utf8NoBom = New-Object System.Text.UTF8Encoding($false)
 $Sys32 = Join-Path $env:SystemRoot 'System32'
 $GitCmd = (Get-Command git -CommandType Application -ErrorAction SilentlyContinue | Select-Object -First 1)
+$GitDir = if ($null -ne $GitCmd) { Split-Path $GitCmd.Source -Parent } else { '' }
 
 $TempBase = if ($env:TEMP) { $env:TEMP } elseif ($env:TMPDIR) { $env:TMPDIR } else { [System.IO.Path]::GetTempPath() }
 $Work = Join-Path $TempBase ("windows-test-" + [System.Guid]::NewGuid().ToString('N').Substring(0, 8))
@@ -121,7 +122,8 @@ function Test-DryRunAndGroups {
 
   # Dry-run all on amd64
   $c = New-TestCase 'dry-all'
-  $envAll = @{ DOTFILES_HOME = $c.Home; DOTFILES_ARCH = 'amd64'; PATH = "$($c.Bin);$Sys32" }
+  $dryPath = if ($GitDir) { "$($c.Bin);$GitDir;$Sys32" } else { "$($c.Bin);$Sys32" }
+  $envAll = @{ DOTFILES_HOME = $c.Home; DOTFILES_ARCH = 'amd64'; PATH = $dryPath }
   $r = Invoke-PsFile $installer @('-DryRun') $envAll
   Assert-Equal $r.ExitCode 0 'dry-run all exit status'
   Assert-Contains $r.Output 'mise-install.ps1' 'dry-run all plans mise'
@@ -136,12 +138,13 @@ function Test-DryRunAndGroups {
   Assert-NotContains $r.Output 'Failed' 'dry-run all has no failures'
   Assert-Equal (@(Get-ChildItem -LiteralPath $c.Home -Force).Count) 0 'dry-run all leaves home empty'
 
-  # @agents with stub bun.exe
+  # @agents with stub bun.exe and git.cmd
   $ca = New-TestCase 'group-agents'
   $bunBin = Join-Path $ca.Home '.bun\bin'
   New-Item -ItemType Directory -Path $bunBin -Force | Out-Null
   [System.IO.File]::WriteAllText((Join-Path $bunBin 'bun.cmd'), "@echo off`r`nexit /b 0`r`n", $Utf8NoBom)
   [System.IO.File]::WriteAllText((Join-Path $bunBin 'bun.exe'), '', $Utf8NoBom)
+  [System.IO.File]::WriteAllText((Join-Path $ca.Bin 'git.cmd'), "@echo off`r`nexit /b 0`r`n", $Utf8NoBom)
   $ra = Invoke-PsFile $installer @('-DryRun', 'packages', '@agents') @{
     DOTFILES_HOME = $ca.Home
     DOTFILES_ARCH = 'amd64'
@@ -222,7 +225,7 @@ function Test-AgentConfigsWindows {
   $parsed = ConvertFrom-Json ([System.IO.File]::ReadAllText($agyDest, $Utf8NoBom))
   Assert-Equal $parsed.showTips $false 'merged agy restored showTips=false'
   Assert-Equal $parsed.colorScheme 'colorblind-friendly dark' 'merged agy kept colorScheme'
-  Assert-Equal $parsed.trustedWorkspaces[0] 'C:\demo\repo' 'merged agy kept trustedWorkspaces'
+  Assert-Equal (@($parsed.trustedWorkspaces)[0]) 'C:\demo\repo' 'merged agy kept trustedWorkspaces'
 }
 
 function Test-ShellProfileWindows {
@@ -263,10 +266,9 @@ Write-Output ("PATH=`$env:PATH")
 "@
   [System.IO.File]::WriteAllText($probeFile, $probeCode, $Utf8NoBom)
   $rp = Invoke-PsFile $probeFile @() @{
-    USERPROFILE  = $c.Home
-    HOME         = $c.Home
-    LOCALAPPDATA = (Join-Path $c.Home 'AppData\Local')
-    PATH         = $Sys32
+    DOTFILES_HOME = $c.Home
+    LOCALAPPDATA  = (Join-Path $c.Home 'AppData\Local')
+    PATH          = $Sys32
   }
   Assert-Equal $rp.ExitCode 0 'profile probe exit status'
   Assert-Contains $rp.Output 'DNT=1|DT=1|MEM=1' 'profile exported privacy env vars'
@@ -292,12 +294,18 @@ function Test-BootstrapWindows {
   # Build archive from working tree using a temporary git index
   $tmpIdx = Join-Path $Work 'archive.index'
   $prevIdx = [Environment]::GetEnvironmentVariable('GIT_INDEX_FILE', 'Process')
+  $prevPref = $ErrorActionPreference
+  $ErrorActionPreference = 'Continue'
   try {
     [Environment]::SetEnvironmentVariable('GIT_INDEX_FILE', $tmpIdx, 'Process')
     & $script:GitCmd.Source -C $RepoRoot add -A
+    if ($LASTEXITCODE -ne 0) { throw "git add failed (exit code $LASTEXITCODE)" }
     $tree = (& $script:GitCmd.Source -C $RepoRoot write-tree).Trim()
+    if ($LASTEXITCODE -ne 0) { throw "git write-tree failed (exit code $LASTEXITCODE)" }
     & $script:GitCmd.Source -C $RepoRoot archive --format=tar.gz --prefix="dotfiles-$tag/" -o $archive $tree
+    if ($LASTEXITCODE -ne 0) { throw "git archive failed (exit code $LASTEXITCODE)" }
   } finally {
+    $ErrorActionPreference = $prevPref
     [Environment]::SetEnvironmentVariable('GIT_INDEX_FILE', $prevIdx, 'Process')
   }
 

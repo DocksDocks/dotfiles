@@ -2,11 +2,12 @@
 # install.ps1 copies this file to ~\.docks_profile.ps1 and sources it from
 # the PowerShell profile files. Do not edit ~/.docks_profile.ps1 by hand.
 
-$env:BUN_INSTALL = Join-Path $HOME '.bun'
+$_dotfilesHome = if ($env:DOTFILES_HOME) { $env:DOTFILES_HOME } else { $HOME }
+$env:BUN_INSTALL = Join-Path $_dotfilesHome '.bun'
 $env:PNPM_HOME = if ($env:LOCALAPPDATA) {
   Join-Path $env:LOCALAPPDATA 'pnpm'
 } else {
-  Join-Path $HOME '.pnpm'
+  Join-Path $_dotfilesHome '.pnpm'
 }
 
 & {
@@ -36,7 +37,7 @@ $env:PNPM_HOME = if ($env:LOCALAPPDATA) {
     $target = $Dir.TrimEnd('\', '/')
     if (-not [string]::IsNullOrEmpty($env:PATH)) {
       foreach ($entry in ($env:PATH -split ';')) {
-        if ($entry.TrimEnd('\', '/') -ie $target) {
+        if ($entry.TrimEnd('\', '/') -ieq $target) {
           return
         }
       }
@@ -60,7 +61,7 @@ $env:PNPM_HOME = if ($env:LOCALAPPDATA) {
   }
 
   # Secrets stay outside the repository.
-  $secretsFile = Join-Path $HOME '.config\secrets.env'
+  $secretsFile = Join-Path $_dotfilesHome '.config\secrets.env'
   if (Test-Path -LiteralPath $secretsFile -PathType Leaf) {
     foreach ($rawLine in (Get-Content -LiteralPath $secretsFile -Encoding UTF8)) {
       $line = $rawLine.Trim()
@@ -82,7 +83,7 @@ $env:PNPM_HOME = if ($env:LOCALAPPDATA) {
   }
 
   # PATH precedence (last prepend wins: bun > pnpm > ~\.local\bin > Codex > mise\shims > ~\.opencode\bin).
-  Add-DotfilesPathPrepend (Join-Path $HOME '.opencode\bin')
+  Add-DotfilesPathPrepend (Join-Path $_dotfilesHome '.opencode\bin')
   $miseShims = if ($env:MISE_SHIMS_DIR) {
     $env:MISE_SHIMS_DIR
   } elseif ($env:MISE_DATA_DIR) {
@@ -92,13 +93,13 @@ $env:PNPM_HOME = if ($env:LOCALAPPDATA) {
   } elseif ($env:LOCALAPPDATA) {
     Join-Path $env:LOCALAPPDATA 'mise\shims'
   } else {
-    Join-Path $HOME '.local\share\mise\shims'
+    Join-Path $_dotfilesHome '.local\share\mise\shims'
   }
   Add-DotfilesPathPrepend $miseShims
   if ($env:LOCALAPPDATA) {
     Add-DotfilesPathPrepend (Join-Path $env:LOCALAPPDATA 'Programs\OpenAI\Codex\bin')
   }
-  Add-DotfilesPathPrepend (Join-Path $HOME '.local\bin')
+  Add-DotfilesPathPrepend (Join-Path $_dotfilesHome '.local\bin')
   Add-DotfilesPathPrepend $env:PNPM_HOME
   Add-DotfilesPathPrepend (Join-Path $env:PNPM_HOME 'bin')
   Add-DotfilesPathPrepend (Join-Path $env:BUN_INSTALL 'bin')
@@ -119,7 +120,8 @@ $env:CLAUDE_CODE_DISABLE_OFFICIAL_MARKETPLACE_AUTOINSTALL = '1'
 $env:ENABLE_CLAUDEAI_MCP_SERVERS = 'false'
 
 function pf {
-  Set-Location (Join-Path $HOME 'projects')
+  $h = if ($env:DOTFILES_HOME) { $env:DOTFILES_HOME } else { $HOME }
+  Set-Location (Join-Path $h 'projects')
 }
 
 function claude {
