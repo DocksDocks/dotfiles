@@ -80,12 +80,16 @@ apt_install_root_file() {
 # Method: apt <pkg>... --------------------------------------------------------
 
 method_apt_present() {
-  local pkg
+  local output line count=0
 
   [ "$#" -gt 0 ] || return 1
-  for pkg in "$@"; do
-    apt_pkg_installed "$pkg" || return 1
-  done
+  # shellcheck disable=SC2016  # ${Status} is a dpkg-query field, not a shell expansion.
+  output="$(dpkg-query -W -f='${Status}\n' "$@" 2>/dev/null)" || return 1
+  while IFS= read -r line; do
+    [ "$line" = 'install ok installed' ] || return 1
+    count=$((count + 1))
+  done <<< "$output"
+  [ "$count" -eq "$#" ]
 }
 
 method_apt_install() {

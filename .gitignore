@@ -37,6 +37,7 @@
 **/.omp/
 **/.codex/
 **/.claude/
+**/.gemini/
 
 # Editors and operating systems
 .DS_Store

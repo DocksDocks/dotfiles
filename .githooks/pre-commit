@@ -29,7 +29,7 @@ is_sensitive_path() {
     */sessions/*|*/session/*|*/artifacts/*|*/cache/*|*/logs/*|*/plugins/*)
       return 0
       ;;
-    */.omp/*|*/.codex/*|*/.claude/*)
+    */.omp/*|*/.codex/*|*/.claude/*|*/.gemini/*)
       return 0
       ;;
   esac

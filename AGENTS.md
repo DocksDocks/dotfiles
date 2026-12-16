@@ -101,6 +101,7 @@ dry-run mode. A second run on a complete machine changes nothing.
    (3) when the platform or the architecture is not supported, and
    `RC_SYNCED` (4) when a step that runs on every run (such as
    `docks-kit sync`) finished. The summary does not count a sync as new.
-4. Run `shellcheck -x` on the changed files, `tests/install-dry-run.sh`, and
-   `tests/shell-profile.sh`.
+4. Run `shellcheck -x` on the changed files, `tests/repo-hygiene.sh`,
+   `tests/install-dry-run.sh`, `tests/shell-profile.sh`, and
+   `tests/agent-configs.sh`.
 5. Update the package table in `README.md`.

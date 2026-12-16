@@ -33,3 +33,15 @@ print_tern_hint() {
   printf '  Waitlist: '
   osc8_link "$TERN_WAITLIST_URL"
 }
+
+tern_status() {
+  local state='missing' color=33
+
+  if tern_present; then
+    state='present'
+    color=32
+  fi
+  printf '  %-48s ' 'Tern (Stencil Labs)'
+  paint out "$color" "$state"
+  printf '\n'
+}

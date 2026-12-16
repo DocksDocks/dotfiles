@@ -66,7 +66,7 @@ On macOS, use `shasum -a 256 --check --ignore-missing SHA256SUMS`.
 | [`.githooks/`](.githooks/) | Pre-commit hook |
 | [`release/bootstrap.sh`](release/bootstrap.sh) | Template of the `install.sh` that each release publishes |
 | [`release.sh`](release.sh) | Starts the release workflow |
-| [`.github/`](.github/) | Release workflow and Dependabot configuration |
+| [`.github/`](.github/) | Push/PR CI workflow (`ci.yml`), release workflow, and Dependabot configuration |
 | [`xfce.sh`](xfce.sh), [`xfce4/`](xfce4/) | Separate Xfce desktop tool and its assets |
 | [`tests/`](tests/) | Tests |
 
@@ -106,7 +106,7 @@ Do not run the installer as root. It asks for the sudo password once, when a
 step needs root.
 
 ```text
-./install.sh [--dry-run|-n] [all | packages [id...] | shell | hooks | list]
+./install.sh [--dry-run|-n] [all | packages [id...] | shell | hooks | list | status]
 ```
 
 | Command | Effect |
@@ -116,6 +116,7 @@ step needs root.
 | `shell` | Wires the shell profile into the rc files |
 | `hooks` | Sets `core.hooksPath` of this clone to `.githooks` |
 | `list` | Prints the registry for this platform |
+| `status` | Shows package, config, shell, and hook status without making changes |
 
 An unknown id stops the run before any change. Before it installs packages,
 the installer prepares the system. On Ubuntu, it installs `ca-certificates`,
@@ -206,8 +207,10 @@ the file to each rc file: `~/.bashrc` on Ubuntu, `~/.zshrc` and
 already has the block.
 
 The profile sets `PATH`, `NVM_DIR`, `BUN_INSTALL`, `PNPM_HOME`, and other tool
-variables. It also loads `~/.config/secrets.env` when that file exists. Keep
-tokens in that file, never in the repository.
+variables. It puts the default `nvm` Node.js binary on `PATH` immediately and
+lazy-loads `nvm.sh` on the first `nvm` invocation to keep shell startup fast. It
+also loads `~/.config/secrets.env` when that file exists. Keep tokens in that
+file, never in the repository.
 
 - After a change to `shell/`, run `./install.sh shell`. It replaces
   `~/.docks_profile` without a backup. Do not edit that file by hand.
@@ -337,7 +340,8 @@ Run each test from the repository root, for example
 
 | Test | Checks |
 | --- | --- |
+| `tests/repo-hygiene.sh` | Static safety, Bash 3.2, shellcheck reason, docs, and workflow pin checks |
 | `tests/install-dry-run.sh` | Dry runs of the installer on each platform and architecture override |
-| `tests/shell-profile.sh` | The rc block and the shell profile |
+| `tests/shell-profile.sh` | The rc block, lazy nvm loading, and the shell profile |
 | `tests/agent-configs.sh` | Raw agent config syntax, installs, backups, and dry-run isolation |
 | `tests/bootstrap.sh` | The release bootstrap: a local archive, the `file` and `curl \| bash` forms, an integrity failure, and the unrendered template |

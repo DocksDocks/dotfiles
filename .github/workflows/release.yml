@@ -68,11 +68,12 @@ jobs:
             sudo apt-get install -y shellcheck
           fi
           shellcheck --version
-          shellcheck -x install.sh release.sh lib/*.sh lib/os/*.sh lib/tools/*.sh tests/*.sh release/bootstrap.sh
+          shellcheck -x install.sh release.sh xfce.sh .githooks/pre-commit lib/*.sh lib/os/*.sh lib/tools/*.sh tests/*.sh release/bootstrap.sh
           shellcheck -s sh shell/*.sh
 
       - name: Run the tests
         run: |
+          bash tests/repo-hygiene.sh
           bash tests/shell-profile.sh
           bash tests/install-dry-run.sh
           bash tests/agent-configs.sh

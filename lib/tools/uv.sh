@@ -63,12 +63,11 @@ python_latest_stable() {
 }
 
 tool_python_present() {
-  local uv version
+  local uv
 
   [ -e "$(local_bin_dir)/python3" ] || return 1
   uv="$(uv_cmd)" || return 1
-  version="$(python_latest_stable)" || return 1
-  "$uv" python find --managed-python "$version" >/dev/null 2>&1
+  "$uv" python find --managed-python >/dev/null 2>&1
 }
 
 tool_python_install() {

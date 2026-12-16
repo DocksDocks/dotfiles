@@ -12,15 +12,15 @@ work="$(mktemp -d "${TMPDIR:-/tmp}/agent-configs.XXXXXX")"
 failures=0
 
 # Globals required by lib/core.sh and lib/tools/*.sh.
-# shellcheck disable=SC2034
+# shellcheck disable=SC2034  # Read by sourced lib/core.sh and lib/tools/*.sh.
 REPO_ROOT="$repo_root"
-# shellcheck disable=SC2034
+# shellcheck disable=SC2034  # Read by sourced lib/core.sh and lib/tools/*.sh.
 DRY_RUN=0
-# shellcheck disable=SC2034
+# shellcheck disable=SC2034  # Read by sourced lib/core.sh and lib/tools/*.sh.
 USER_HOME="$work/home"
-# shellcheck disable=SC2034
+# shellcheck disable=SC2034  # Read by sourced lib/core.sh and lib/tools/*.sh.
 CACHE_DIR="$USER_HOME/.cache/dotfiles-install"
-# shellcheck disable=SC2034
+# shellcheck disable=SC2034  # Read by sourced lib/core.sh and lib/tools/*.sh.
 RUN_TIMESTAMP='20260101-000000'
 
 # shellcheck source=../lib/core.sh
@@ -62,11 +62,28 @@ validate_templates() {
 import json
 import sys
 
-for path in sys.argv[1:]:
-    with open(path, 'rb') as f:
-        json.load(f)
+with open(sys.argv[1], 'rb') as f:
+    claude = json.load(f)
+assert claude['autoMemoryEnabled'] is False
+assert claude['disableBundledSkills'] is True
+assert claude['disableClaudeAiConnectors'] is True
+assert claude['syncClaudeAiSkills'] is False
+assert claude['syncClaudeAiPlugins'] is False
+env = claude['env']
+assert env['DISABLE_TELEMETRY'] == '1'
+assert env['DO_NOT_TRACK'] == '1'
+assert env['CLAUDE_CODE_DISABLE_AUTO_MEMORY'] == '1'
+assert 'CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC' not in env
+assert 'DISABLE_AUTOUPDATER' not in env
+assert 'CLAUDE_CODE_DISABLE_CLAUDE_MDS' not in env
+
+with open(sys.argv[2], 'rb') as f:
+    agy = json.load(f)
+assert agy['showFeedbackSurvey'] is False
+assert agy['showTips'] is False
+assert 'enableTelemetry' not in agy
 PY
-    fail 'JSON validation failed for agent settings templates'
+    fail 'JSON validation or invariant check failed for agent settings templates'
   fi
 
   if ! python3 - "$repo_root/agents/codex/config.toml" <<'PY'; then
@@ -77,9 +94,19 @@ except ImportError:
     sys.exit(0)
 
 with open(sys.argv[1], 'rb') as f:
-    tomllib.load(f)
+    c = tomllib.load(f)
+assert c['analytics']['enabled'] is False
+assert c['otel']['metrics_exporter'] == 'none'
+assert c['feedback']['enabled'] is False
+assert c['memories']['generate_memories'] is False
+assert c['memories']['use_memories'] is False
+assert c['features']['memories'] is False
+assert c['skills']['bundled']['enabled'] is False
+assert c['skills']['include_instructions'] is False
+assert c['plugins']['_default']['enabled'] is False
+assert c['apps']['_default']['enabled'] is False
 PY
-    fail 'TOML validation failed for agents/codex/config.toml'
+    fail 'TOML validation or invariant check failed for agents/codex/config.toml'
   fi
 }
 

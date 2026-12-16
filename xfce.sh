@@ -1347,7 +1347,7 @@ dock_docklike() {
   fi
 
   local tmp; tmp="$(mktemp -d)"
-  # shellcheck disable=SC2064
+  # shellcheck disable=SC2064  # expand $tmp now, not when the trap fires
   trap "rm -rf '$tmp'" RETURN
   local src="$tmp/src" stage="$tmp/stage"
 

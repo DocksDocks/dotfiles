@@ -223,7 +223,9 @@ fetch() {
     warn "curl is missing; cannot fetch $1"
     return 1
   fi
-  curl -fsSL --retry 3 "$1"
+  curl --proto '=https' --proto-redir '=https' --tlsv1.2 \
+    --connect-timeout 15 --max-time 30 \
+    -fsSL --retry 3 "$1" </dev/null
 }
 
 cache_file() {
@@ -247,7 +249,9 @@ download() {
       ;;
   esac
   if [ "$DRY_RUN" = 1 ]; then
-    print_dry_run curl -fsSL --retry 3 -o "$dest" "$url"
+    print_dry_run curl --proto '=https' --proto-redir '=https' --tlsv1.2 \
+      --connect-timeout 15 --max-time 300 \
+      -fsSL --retry 3 -o "$dest" "$url"
     return 0
   fi
   if ! have curl; then
@@ -255,7 +259,9 @@ download() {
     return 1
   fi
   mkdir -p "${dest%/*}" || return 1
-  curl -fsSL --retry 3 -o "$dest" "$url"
+  curl --proto '=https' --proto-redir '=https' --tlsv1.2 \
+    --connect-timeout 15 --max-time 300 \
+    -fsSL --retry 3 -o "$dest" "$url" </dev/null
 }
 
 backup_path() {

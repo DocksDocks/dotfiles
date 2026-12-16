@@ -202,3 +202,38 @@ install_shell_profile() {
   done
   return 0
 }
+
+# Read-only status of ~/.docks_profile and rc file blocks.
+shell_status() {
+  local target state color rc_list rc
+
+  target="$(shell_profile_path)"
+  if [ ! -e "$target" ]; then
+    state='missing'
+    color=33
+  elif [ -f "$target" ] && shell_profile_render | cmp -s - "$target"; then
+    state='in sync'
+    color=32
+  else
+    state='outdated'
+    color=33
+  fi
+  printf '  %-48s ' "$target"
+  paint out "$color" "$state"
+  printf '\n'
+
+  rc_list="$(os_rc_files)" || die "os_rc_files failed"
+  while IFS= read -r rc; do
+    [ -n "$rc" ] || continue
+    if shell_rc_has_block "$rc"; then
+      state='wired'
+      color=32
+    else
+      state='missing'
+      color=33
+    fi
+    printf '  %-48s ' "$rc"
+    paint out "$color" "$state"
+    printf '\n'
+  done <<<"$rc_list"
+}

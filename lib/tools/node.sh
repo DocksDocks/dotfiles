@@ -7,13 +7,50 @@ nvm_dir() {
   printf '%s\n' "$USER_HOME/.nvm"
 }
 
+# Resolve NVM alias chain in pure Bash without sourcing nvm.sh (~1ms vs ~235ms).
+nvm_default_version_fast() {
+  local dir="$1" alias='default' next='' hops=0 ver=''
+
+  while [ "$hops" -lt 8 ] && [ -r "$dir/alias/$alias" ]; do
+    next=''
+    IFS= read -r next <"$dir/alias/$alias" || [ -n "$next" ] || break
+    alias="$next"
+    hops=$((hops + 1))
+  done
+  [ -n "$alias" ] || return 1
+  if [ -d "$dir/versions/node/$alias" ]; then
+    printf '%s\n' "$alias"
+    return 0
+  fi
+  case "$alias" in
+    v[0-9]*)
+      ver="$(
+        find "$dir/versions/node" -maxdepth 1 -mindepth 1 2>/dev/null |
+          sed 's#.*/##' |
+          awk -v p="$alias" '$0 == p || index($0, p ".") == 1' |
+          LC_ALL=C sort -t. -k1.2,1n -k2,2n -k3,3n |
+          tail -n 1
+      )"
+      if [ -n "$ver" ] && [ -d "$dir/versions/node/$ver" ]; then
+        printf '%s\n' "$ver"
+        return 0
+      fi
+      ;;
+  esac
+  return 1
+}
+
 # Print the Node.js version of the nvm alias "default", for example v24.22.0.
 # Quiet and read-only. Fail when nvm or the default version is missing.
 nvm_default_version() {
-  local version
+  local dir version
 
+  dir="$(nvm_dir)"
+  if nvm_default_version_fast "$dir"; then
+    return 0
+  fi
   # shellcheck disable=SC2016  # The child bash expands NVM_DIR, not this shell.
-  version="$(env "NVM_DIR=$(nvm_dir)" bash -c 'set +eu +o pipefail; . "$NVM_DIR/nvm.sh" --no-use >/dev/null 2>&1 || exit 1; nvm version default' 2>/dev/null)" || return 1
+  version="$(env "NVM_DIR=$dir" bash -c 'set +eu +o pipefail; . "$NVM_DIR/nvm.sh" --no-use >/dev/null 2>&1 || exit 1; nvm version default' 2>/dev/null)" || return 1
   case "$version" in
     v[0-9]*) printf '%s\n' "$version" ;;
     *) return 1 ;;

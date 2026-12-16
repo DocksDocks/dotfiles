@@ -108,6 +108,68 @@ registry_list() {
   done < <(registry_rows)
 }
 
+# Read-only status of every registry row on this platform (no network, no writes).
+registry_status() {
+  local id label bin ubuntu macos link spec method rest token status color
+  local -a args
+
+  printf '  %-16s %-13s %s\n' ID STATUS LABEL
+  while IFS='|' read -r id label bin ubuntu macos link; do
+    case "$PLATFORM_OS" in
+      ubuntu) spec="$ubuntu" ;;
+      *) spec="$macos" ;;
+    esac
+    case "$spec" in
+      -)
+        status='unsupported'
+        color=33
+        ;;
+      n/a)
+        status='n/a'
+        color=2
+        ;;
+      *)
+        method="${spec%% *}"
+        rest="${spec#"$method"}"
+        rest="${rest# }"
+        if [ "$method" = cask ]; then
+          token="${rest%% *}"
+          rest="${rest#"$token"}"
+          args=("$token" "${rest# }")
+        else
+          IFS=' ' read -r -a args <<<"$rest"
+        fi
+        if [ "$id" = docks-kit ] || [ "$id" = docks-kit-sync ]; then
+          if ! docks_kit_platform_supported; then
+            status='unsupported'
+            color=33
+          elif [ "$id" = docks-kit-sync ]; then
+            status='sync'
+            color=36
+          elif "method_${method}_present" ${args[@]+"${args[@]}"} >/dev/null 2>&1; then
+            status='present'
+            color=32
+          else
+            status='missing'
+            color=33
+          fi
+        elif { [ "$bin" != - ] && os_has_command "$bin"; } ||
+          { declare -F "method_${method}_present" >/dev/null &&
+            "method_${method}_present" ${args[@]+"${args[@]}"} >/dev/null 2>&1; }; then
+          status='present'
+          color=32
+        else
+          status='missing'
+          color=33
+        fi
+        ;;
+    esac
+    printf '  %-16s ' "$id"
+    paint out "$color" "$(printf '%-13s' "$status")"
+    printf ' %s\n' "$label"
+  done < <(registry_rows)
+}
+
 # Generic method for the cross-OS tools in lib/tools/*.sh. A missing tool
 # function is a failure of this package only, not of the run.
 method_tool_present() {

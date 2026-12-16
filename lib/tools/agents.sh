@@ -79,7 +79,7 @@ tool_agent_configs_present() {
 }
 
 tool_agent_configs_install() {
-  local src_rel dest_rel src dest dest_dir
+  local src_rel dest_rel src dest dest_dir existed
 
   while IFS='|' read -r src_rel dest_rel; do
     src="$REPO_ROOT/$src_rel"
@@ -95,8 +95,42 @@ tool_agent_configs_install() {
     if [ ! -d "$dest_dir" ]; then
       run mkdir -p "$dest_dir" || return 1
     fi
+    existed=0
+    if [ -e "$dest" ] || [ -L "$dest" ]; then
+      existed=1
+    fi
     backup_file "$dest" || return 1
     run install -m 0600 "$src" "$dest" || return 1
+    if [ "$DRY_RUN" != 1 ]; then
+      if [ "$existed" = 1 ]; then
+        log "Updated $dest (backup: $(backup_path "$dest"))"
+      else
+        log "Created $dest"
+      fi
+    fi
   done < <(agent_config_pairs)
   return 0
+}
+
+# Print per-file sync status for tracked agent configs (read-only).
+status_agent_configs() {
+  local src_rel dest_rel src dest state color
+
+  while IFS='|' read -r src_rel dest_rel; do
+    src="$REPO_ROOT/$src_rel"
+    dest="$USER_HOME/$dest_rel"
+    if [ -f "$dest" ] && [ -r "$src" ] && cmp -s "$src" "$dest"; then
+      state='in sync'
+      color=32
+    elif [ -e "$dest" ] || [ -L "$dest" ]; then
+      state='drifted'
+      color=33
+    else
+      state='missing'
+      color=33
+    fi
+    printf '  %-48s ' "$dest"
+    paint out "$color" "$state"
+    printf '\n'
+  done < <(agent_config_pairs)
 }

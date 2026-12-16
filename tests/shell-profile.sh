@@ -181,9 +181,67 @@ test_profile_loads() {
   done
 }
 
+test_nvm_lazy_load() {
+  local home="$work/nvm-lazy" rc shell path nvm_bin bun pnpm local_bin marker out
+
+  mkdir -p "$home/.nvm/alias/lts" "$home/.nvm/versions/node/v26.13.0/bin" \
+    "$home/.bun/bin" "$home/.local/share/pnpm/bin" "$home/.local/bin"
+  printf '%s\n' 'lts/*' >"$home/.nvm/alias/default"
+  printf '%s\n' 'lts/lithium' >"$home/.nvm/alias/lts/*"
+  printf '%s\n' 'v26.13.0' >"$home/.nvm/alias/lts/lithium"
+  printf '#!/bin/sh\nexit 0\n' >"$home/.nvm/versions/node/v26.13.0/bin/node"
+  chmod +x "$home/.nvm/versions/node/v26.13.0/bin/node"
+  cat >"$home/.nvm/nvm.sh" <<'EOF'
+printf 'sourced\n' >"${NVM_MARKER:-$NVM_DIR/sourced}"
+nvm() {
+  printf 'nvm-loaded:%s\n' "$*"
+}
+EOF
+  rc=.bashrc
+  wire "$home" ubuntu
+  nvm_bin="$home/.nvm/versions/node/v26.13.0/bin"
+
+  for shell in bash dash zsh; do
+    if ! command -v "$shell" >/dev/null 2>&1; then
+      printf 'SKIP: nvm lazy load under %s (not installed)\n' "$shell"
+      continue
+    fi
+    marker="$work/nvm-sourced.$shell"
+    # shellcheck disable=SC2016  # The child shell expands HOME, RC, and PATH.
+    if ! path="$(env -i HOME="$home" RC="$rc" NVM_MARKER="$marker" PATH=/usr/bin:/bin TERM=dumb \
+      "$shell" -c '. "$HOME/$RC" && printf "%s\n" "$PATH"')"; then
+      fail "nvm lazy load: $shell exited non-zero"
+      continue
+    fi
+    if [ -e "$marker" ]; then
+      fail "nvm lazy load: $shell sourced nvm.sh eagerly at startup"
+    fi
+    [ "$(path_position "$path" "$nvm_bin")" != 0 ] ||
+      fail "nvm lazy load: $shell PATH lacks $nvm_bin"
+    bun="$(path_position "$path" "$home/.bun/bin")"
+    pnpm="$(path_position "$path" "$home/.local/share/pnpm/bin")"
+    local_bin="$(path_position "$path" "$home/.local/bin")"
+    if [ "$bun" = 0 ] || [ "$pnpm" = 0 ] || [ "$local_bin" = 0 ]; then
+      fail "nvm lazy load: $shell PATH lacks a user bin directory: $path"
+    elif [ "$bun" -ge "$pnpm" ] || [ "$pnpm" -ge "$local_bin" ]; then
+      fail "nvm lazy load: $shell PATH order is not bun > pnpm > ~/.local/bin: $path"
+    fi
+    # shellcheck disable=SC2016  # The child shell expands HOME and RC.
+    if ! out="$(env -i HOME="$home" RC="$rc" NVM_MARKER="$marker" PATH=/usr/bin:/bin TERM=dumb \
+      "$shell" -c '. "$HOME/$RC" && nvm --version')"; then
+      fail "nvm lazy load: $shell failed calling nvm --version"
+      continue
+    fi
+    [ "$out" = 'nvm-loaded:--version' ] ||
+      fail "nvm lazy load: $shell got '$out', expected 'nvm-loaded:--version'"
+    [ -f "$marker" ] || fail "nvm lazy load: $shell did not source nvm.sh on first nvm call"
+  done
+}
+
 test_ubuntu_wiring
 test_macos_wiring
 test_profile_loads
+test_nvm_lazy_load
 
 printf 'Work directory (kept, not deleted): %s\n' "$work"
 if [ "$failures" -ne 0 ]; then

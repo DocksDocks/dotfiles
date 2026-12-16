@@ -321,6 +321,19 @@ test_ubuntu_rustdesk_deb() {
     fail "$name (arm64): unexpected URL '$arm64_url'"
 }
 
+test_status_command() {
+  local name='status command'
+
+  new_case status
+  run_installer DOTFILES_OS=macos DOTFILES_ARCH=arm64 --dry-run status
+  expect_status 0 "$name"
+  expect_no_changes "$name"
+  expect_output '==> Packages' "$name"
+  expect_output '==> Agent configs' "$name"
+  expect_output '==> Shell' "$name"
+  expect_output '==> Hooks' "$name"
+}
+
 test_ubuntu_all
 test_macos_arm64
 test_macos_intel_without_brew
@@ -329,6 +342,7 @@ test_tern_hint
 test_omp_binary
 test_docks_kit_macos_intel
 test_ubuntu_rustdesk_deb
+test_status_command
 
 printf 'Work directory (kept, not deleted): %s\n' "$work"
 if [ "$failures" -ne 0 ]; then

@@ -55,7 +55,7 @@ usage() {
   local name="${0##*/}"
 
   cat <<EOF
-Usage: $name [--dry-run|-n] [all | packages [id...] | shell | hooks | list]
+Usage: $name [--dry-run|-n] [all | packages [id...] | shell | hooks | list | status]
        $name --help
 
 Commands:
@@ -65,6 +65,7 @@ Commands:
   shell     Wire the shared shell profile into the shell rc files.
   hooks     Enable the Git hooks of this repository (.githooks).
   list      Show the packages and the install method on this platform.
+  status    Show package, config, shell, and hook status without changes.
 
 Options:
   -n, --dry-run  Show the commands, but make no changes.
@@ -99,7 +100,7 @@ parse_args() {
       *)
         if [ -z "$COMMAND" ]; then
           case "$arg" in
-            all | packages | shell | hooks | list) COMMAND="$arg" ;;
+            all | packages | shell | hooks | list | status) COMMAND="$arg" ;;
             *) usage_error "unknown command: $arg" ;;
           esac
         elif [ "$COMMAND" = packages ]; then
@@ -206,6 +207,50 @@ wire_shell_profile() {
   fi
 }
 
+status_hooks() {
+  local state color current
+
+  if [ ! -e "$REPO_ROOT/.git" ]; then
+    state='n/a (not a Git clone)'
+    color=2
+  elif ! have git; then
+    state='git missing'
+    color=33
+  elif ! git -C "$REPO_ROOT" rev-parse --is-inside-work-tree >/dev/null 2>&1; then
+    state='n/a (not a Git working tree)'
+    color=2
+  else
+    current="$(git -C "$REPO_ROOT" config --local --get core.hooksPath || true)"
+    if [ "$current" = .githooks ]; then
+      state='enabled (.githooks)'
+      color=32
+    else
+      state='not enabled'
+      color=33
+    fi
+  fi
+  printf '  %-48s ' 'Git hooks'
+  paint out "$color" "$state"
+  printf '\n'
+}
+
+show_status() {
+  step Packages
+  registry_status
+  printf '\n'
+  step 'Agent configs'
+  status_agent_configs
+  printf '\n'
+  step Shell
+  shell_status
+  printf '\n'
+  step Hooks
+  status_hooks
+  printf '\n'
+  step Optional
+  tern_status
+}
+
 run_command() {
   case "$COMMAND" in
     all)
@@ -225,6 +270,7 @@ run_command() {
       end_step
       ;;
     list) registry_list ;;
+    status) show_status ;;
   esac
 }
 
@@ -256,7 +302,7 @@ unset tool_file
 . "$REPO_ROOT/lib/os/$PLATFORM_OS.sh"
 
 log "Platform: $(platform_describe)"
-if [ "$COMMAND" = list ]; then
+if [ "$COMMAND" = list ] || [ "$COMMAND" = status ]; then
   run_command
   exit 0
 fi
