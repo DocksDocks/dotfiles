@@ -100,11 +100,23 @@ function Invoke-BootMain {
 
   Test-BootRelease -Tag $tag -Sha $sha
   $bootHome = Get-BootHome
-  $tarCmd = Get-Command tar.exe -CommandType Application -ErrorAction SilentlyContinue | Select-Object -First 1
-  if ($null -eq $tarCmd) {
-    $tarCmd = Get-Command tar -CommandType Application -ErrorAction SilentlyContinue | Select-Object -First 1
+  $tarExe = ''
+  if ($env:SystemRoot) {
+    $sysTar = Join-Path $env:SystemRoot 'System32\tar.exe'
+    if (Test-Path -LiteralPath $sysTar -PathType Leaf) {
+      $tarExe = $sysTar
+    }
   }
-  if ($null -eq $tarCmd) {
+  if ([string]::IsNullOrEmpty($tarExe)) {
+    $tarCmd = Get-Command tar.exe -CommandType Application -ErrorAction SilentlyContinue | Select-Object -First 1
+    if ($null -eq $tarCmd) {
+      $tarCmd = Get-Command tar -CommandType Application -ErrorAction SilentlyContinue | Select-Object -First 1
+    }
+    if ($null -ne $tarCmd) {
+      $tarExe = $tarCmd.Source
+    }
+  }
+  if ([string]::IsNullOrEmpty($tarExe)) {
     Stop-Boot 'tar is required to unpack the release archive'
   }
 
@@ -141,7 +153,7 @@ function Invoke-BootMain {
   $previousPref = $ErrorActionPreference
   $ErrorActionPreference = 'Continue'
   try {
-    & $tarCmd.Source -xzf $archive -C $dir
+    & $tarExe -xzf $archive -C $dir
     $tarExit = $LASTEXITCODE
   } finally {
     $ErrorActionPreference = $previousPref

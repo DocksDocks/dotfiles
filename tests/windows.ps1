@@ -91,10 +91,10 @@ function Test-PowerShellSyntax {
 function New-TestCase {
   param([string]$Name)
   $dir = Join-Path $Work $Name
-  $home = Join-Path $dir 'home'
+  $caseHome = Join-Path $dir 'home'
   $bin = Join-Path $dir 'bin'
-  New-Item -ItemType Directory -Path $home, $bin -Force | Out-Null
-  return @{ Dir = $dir; Home = $home; Bin = $bin }
+  New-Item -ItemType Directory -Path $caseHome, $bin -Force | Out-Null
+  return @{ Dir = $dir; Home = $caseHome; Bin = $bin }
 }
 
 function Test-CliAndGuards {

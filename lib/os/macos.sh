@@ -21,6 +21,9 @@ brew_bin() {
       return 0
       ;;
   esac
+  if [ -n "${DOTFILES_OS:-}" ]; then
+    return 1
+  fi
   if [ -x "$HOMEBREW_ARM64_BIN" ]; then
     printf '%s\n' "$HOMEBREW_ARM64_BIN"
     return 0
@@ -155,7 +158,10 @@ method_cask_present() {
   shift
   if [ "$#" -gt 0 ]; then
     app=$(cask_app_name "$@")
-    if [ -e "/Applications/$app" ] || [ -e "$USER_HOME/Applications/$app" ]; then
+    if [ -z "${DOTFILES_OS:-}" ] && [ -e "/Applications/$app" ]; then
+      return 0
+    fi
+    if [ -e "$USER_HOME/Applications/$app" ]; then
       return 0
     fi
   fi

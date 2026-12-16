@@ -16,7 +16,10 @@ tern_present() {
   if [ -e "$USER_HOME/.local/share/applications/so.stencil.tern.desktop" ]; then
     return 0
   fi
-  if [ -d /Applications/Tern.app ] || [ -d "$USER_HOME/Applications/Tern.app" ]; then
+  if [ -z "${DOTFILES_OS:-}" ] && [ -d /Applications/Tern.app ]; then
+    return 0
+  fi
+  if [ -d "$USER_HOME/Applications/Tern.app" ]; then
     return 0
   fi
   return 1

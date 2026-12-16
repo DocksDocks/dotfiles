@@ -574,10 +574,12 @@ function Get-MiseShimsDir {
 function Resolve-KnownPath {
   param([string]$Spec)
   if ($Spec -like 'ProgramFiles\*') {
+    if ($env:DOTFILES_HOME) { return '' }
     if ([string]::IsNullOrEmpty($env:ProgramFiles)) { return '' }
     return (Join-Path $env:ProgramFiles $Spec.Substring('ProgramFiles\'.Length))
   }
   if ($Spec -like 'ProgramFilesX86\*') {
+    if ($env:DOTFILES_HOME) { return '' }
     $x86 = [Environment]::GetEnvironmentVariable('ProgramFiles(x86)', 'Process')
     if ([string]::IsNullOrEmpty($x86)) { return '' }
     return (Join-Path $x86 $Spec.Substring('ProgramFilesX86\'.Length))
