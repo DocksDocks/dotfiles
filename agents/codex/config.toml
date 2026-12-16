@@ -1,0 +1,58 @@
+# Raw debloated Codex CLI configuration for T3 Code and terminal use.
+# Telemetry, analytics, memory, bundled/cloud skills, plugins, and app
+# connectors are disabled. Project AGENTS.md, native subagents, and update
+# checks remain enabled.
+
+personality = "none"
+include_apps_instructions = false
+
+[analytics]
+enabled = false
+
+[otel]
+metrics_exporter = "none"
+
+[feedback]
+enabled = false
+
+[memories]
+generate_memories = false
+use_memories = false
+
+[skills]
+include_instructions = false
+
+[skills.bundled]
+enabled = false
+
+[plugins._default]
+enabled = false
+
+[apps._default]
+enabled = false
+
+[tui]
+auto_recap = false
+show_tooltips = false
+
+[features]
+memories = false
+apps = false
+plugins = false
+remote_plugin = false
+plugin_sharing = false
+skill_mcp_dependency_install = false
+tool_suggest = false
+pets = false
+pets_creation = false
+browser_use = false
+browser_use_external = false
+browser_use_full_cdp_access = false
+computer_use = false
+in_app_browser = false
+in_app_chat = false
+in_app_dictation = false
+in_app_local_automation = false
+in_app_voice = false
+image_generation = false
+goals = false

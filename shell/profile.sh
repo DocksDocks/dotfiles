@@ -42,8 +42,19 @@ fi
 # shellcheck source=/dev/null # The file is user-specific and not in the repository.
 [ -r "$HOME/.config/secrets.env" ] && . "$HOME/.config/secrets.env"
 
-# ENABLE_CLAUDEAI_MCP_SERVERS is not set here: `docks-kit sync claude` owns it
-# and appends it to the shell rc file when no rc file names it.
+# Cross-tool telemetry opt-out and Claude Code debloat defaults.
+# Native config files (~/.claude/settings.json, ~/.codex/config.toml,
+# ~/.gemini/antigravity-cli/settings.json) carry the full settings so GUI
+# hosts such as T3 Code apply them without sourcing an interactive shell.
+export DO_NOT_TRACK=1
+export DISABLE_TELEMETRY=1
+export DISABLE_ERROR_REPORTING=1
+export DISABLE_FEEDBACK_COMMAND=1
+export CLAUDE_CODE_DISABLE_AUTO_MEMORY=1
+export CLAUDE_CODE_DISABLE_BUNDLED_SKILLS=1
+export CLAUDE_CODE_DISABLE_FEEDBACK_SURVEY=1
+export CLAUDE_CODE_DISABLE_OFFICIAL_MARKETPLACE_AUTOINSTALL=1
+export ENABLE_CLAUDEAI_MCP_SERVERS=false
 alias clauded='claude --dangerously-skip-permissions'
 alias claude='claude --thinking-display summarized'
 alias pf='cd "$HOME/projects"'

@@ -61,6 +61,7 @@ On macOS, use `shasum -a 256 --check --ignore-missing SHA256SUMS`.
 | [`lib/`](lib/) | Core functions, platform detection, package registry, summary, and shell wiring |
 | [`lib/os/`](lib/os/) | One adapter per operating system, and the rootless Docker tool for Ubuntu |
 | [`lib/tools/`](lib/tools/) | Cross-platform tool installers |
+| [`agents/`](agents/) | Raw debloated configurations for Claude Code, Codex CLI, and Antigravity CLI |
 | [`shell/`](shell/) | Shared shell profile, with Linux and macOS parts |
 | [`.githooks/`](.githooks/) | Pre-commit hook |
 | [`release/bootstrap.sh`](release/bootstrap.sh) | Template of the `install.sh` that each release publishes |
@@ -81,7 +82,9 @@ On other platforms, the installer stops with an error.
 - **Intel Macs:** the official Homebrew installer does not support Intel. The
   installer uses a `brew` that is already present. Without `brew`, it reports
   each Homebrew item as unsupported. The tools with their own vendor installer
-  (uv, Python, Node.js, Bun, pnpm, omp, docks-kit) do not need Homebrew.
+  (uv, Python, Node.js, Bun, pnpm, omp, Claude Code, Codex CLI, Antigravity CLI)
+  do not need Homebrew. `docks-kit` supports Linux and Apple Silicon macOS (not
+  Intel Macs).
 - **Rosetta 2 terminal on Apple Silicon:** the installer restarts itself as
   native arm64 code, because Homebrew does not run under Rosetta.
 - **Bash:** all scripts run on Bash 3.2, the Bash that macOS ships. `xfce.sh`
@@ -146,8 +149,12 @@ means that the package does not apply to the platform.
 | `pnpm` | tool `pnpm` | tool `pnpm` | Official installer, into `PNPM_HOME` |
 | `pnpm-store` | tool `pnpm_store` | tool `pnpm_store` | Sets the pnpm global virtual store |
 | `omp` | tool `omp` | tool `omp` | Official installer in binary mode (`--binary`), into `~/.local/bin`. Never through bun |
-| `docks-kit` | tool `docks_kit` | tool `docks_kit` | `bun install -g docks-kit` |
-| `docks-kit-sync` | tool `docks_kit_sync` | tool `docks_kit_sync` | Runs `docks-kit sync omp` on every run |
+| `docks-kit` | tool `docks_kit` | tool `docks_kit` | `bun add -g --no-cache docks-kit@latest` (Linux and Apple Silicon macOS) |
+| `docks-kit-sync` | tool `docks_kit_sync` | tool `docks_kit_sync` | Runs `docks-kit sync` on every run |
+| `claude` | tool `claude` | tool `claude` | Official native installer, into `~/.local/bin` |
+| `codex` | tool `codex` | tool `codex` | Official standalone installer, into `~/.local/bin` |
+| `agy` | tool `agy` | tool `agy` | Official native installer, into `~/.local/bin` |
+| `agent-configs` | tool `agent_configs` | tool `agent_configs` | Installs raw debloated configs from `agents/` |
 | `docker` | apt repository `docker` | cask `docker-desktop` | Ubuntu: Docker Engine for rootless mode |
 | `docker-rootless` | tool `docker_rootless` | n/a | Ubuntu: rootless daemon for the current user |
 | `tailscale` | apt repository `tailscale` | cask `tailscale-app` | |
@@ -180,7 +187,7 @@ vendor key and apt source. `deb` downloads a vendor `.deb` file. `formula` and
 - The summary lists new, unsupported, and failed items, with a download link
   for each unsupported or failed item. Present items and routine syncs show as
   counts. `NO_COLOR=1` turns the colors off.
-- The output of the last `docks-kit sync omp` stays in
+- The output of the last `docks-kit sync` stays in
   `~/.cache/dotfiles-install/docks-kit-sync.log`. The run shows it only when it
   reports a warning, a skipped step, or an error.
 - When Tern (Stencil Labs) is missing, the run ends with its download link,
@@ -222,8 +229,29 @@ Open a new terminal, so that the shell profile is active. Then:
 ## omp configuration
 
 docks-kit owns the omp configuration, not this repository. The
-`docks-kit-sync` package runs `docks-kit sync omp` on every run. To update the
-configuration without a full run, run `docks-kit sync omp`.
+`docks-kit-sync` package runs `docks-kit sync` on every run. To update the
+configuration without a full run, run `docks-kit sync`.
+
+## Agent CLI configuration
+
+The tracked raw configurations in [`agents/`](agents/) target:
+
+- `~/.claude/settings.json` (`agents/claude/settings.json`)
+- `~/.codex/config.toml` (`agents/codex/config.toml`)
+- `~/.gemini/antigravity-cli/settings.json` (`agents/agy/settings.json`)
+
+They disable telemetry, analytics, error reporting, feedback surveys,
+auto-memory, bundled/cloud-synced skills, plugins, and app connectors while
+keeping repository `CLAUDE.md`/`AGENTS.md` files, native subagents, and CLI
+auto-updates enabled. The `agent-configs` package is idempotent and copies any
+differing target file to `<file>.backup.<timestamp>` before replacing it.
+
+Note for Antigravity CLI (`agy`): `agy` stores **Enable Telemetry** with your
+Google account rather than in `settings.json` (and strips the deprecated
+`enableTelemetry` key on startup). Turn **Enable Telemetry** off once inside
+`agy` via `/config` (Account section). When an ACP host launches `agy acp`,
+`--disable-telemetry` and `--include-default-customizations=false` are controlled
+by the host.
 
 ## Xfce desktop
 
@@ -311,4 +339,5 @@ Run each test from the repository root, for example
 | --- | --- |
 | `tests/install-dry-run.sh` | Dry runs of the installer on each platform and architecture override |
 | `tests/shell-profile.sh` | The rc block and the shell profile |
+| `tests/agent-configs.sh` | Raw agent config syntax, installs, backups, and dry-run isolation |
 | `tests/bootstrap.sh` | The release bootstrap: a local archive, the `file` and `curl \| bash` forms, an integrity failure, and the unrendered template |

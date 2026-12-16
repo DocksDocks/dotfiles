@@ -21,8 +21,12 @@ bun|Bun|-|tool bun|tool bun|https://bun.com/docs/installation
 pnpm|pnpm|-|tool pnpm|tool pnpm|https://pnpm.io/installation
 pnpm-store|pnpm global virtual store|-|tool pnpm_store|tool pnpm_store|https://pnpm.io/settings/node-modules
 omp|omp|-|tool omp|tool omp|https://omp.sh/
-docks-kit|docks-kit|-|tool docks_kit|tool docks_kit|https://github.com/DocksDocks/public
-docks-kit-sync|docks-kit sync omp|-|tool docks_kit_sync|tool docks_kit_sync|https://github.com/DocksDocks/public
+docks-kit|docks-kit|-|tool docks_kit|tool docks_kit|https://github.com/DocksDocks/docks-kit
+docks-kit-sync|docks-kit sync|-|tool docks_kit_sync|tool docks_kit_sync|https://github.com/DocksDocks/docks-kit
+claude|Claude Code|-|tool claude|tool claude|https://code.claude.com/docs/en/setup
+codex|Codex CLI|-|tool codex|tool codex|https://developers.openai.com/codex/cli
+agy|Antigravity CLI|-|tool agy|tool agy|https://antigravity.google/docs/getting-started
+agent-configs|Agent configs|-|tool agent_configs|tool agent_configs|-
 docker|Docker Engine|-|apt_repo docker docker-ce docker-ce-cli containerd.io docker-buildx-plugin docker-compose-plugin docker-ce-rootless-extras uidmap dbus-user-session slirp4netns|cask docker-desktop Docker.app|https://docs.docker.com/get-started/get-docker/
 docker-rootless|Docker rootless mode|-|tool docker_rootless|n/a|https://docs.docker.com/engine/security/rootless/
 tailscale|Tailscale|-|apt_repo tailscale tailscale tailscale-archive-keyring|cask tailscale-app Tailscale.app|https://tailscale.com/download

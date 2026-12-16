@@ -75,6 +75,7 @@ jobs:
         run: |
           bash tests/shell-profile.sh
           bash tests/install-dry-run.sh
+          bash tests/agent-configs.sh
           bash tests/bootstrap.sh
 
       - name: Build the release assets

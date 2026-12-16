@@ -1,5 +1,5 @@
 # shellcheck shell=bash
-# Tools: Bun, the docks-kit global package, and "docks-kit sync omp".
+# Tools: Bun, the docks-kit global package, and "docks-kit sync".
 # Cross-OS. The functions use USER_HOME, never HOME.
 
 # BUN_INSTALL for this installer.
@@ -44,6 +44,13 @@ tool_bun_install() {
   path_prepend "$dir/bin"
 }
 
+docks_kit_platform_supported() {
+  if [ "$PLATFORM_OS" = macos ] && [ "$PLATFORM_ARCH" != arm64 ]; then
+    return 1
+  fi
+  return 0
+}
+
 tool_docks_kit_present() {
   [ -e "$(bun_dir)/bin/docks-kit" ]
 }
@@ -51,6 +58,7 @@ tool_docks_kit_present() {
 tool_docks_kit_install() {
   local bun dir
 
+  docks_kit_platform_supported || return "$RC_UNSUPPORTED"
   dir="$(bun_dir)"
   bun_path_add
   require_cmd bun bun || return 1
@@ -58,7 +66,7 @@ tool_docks_kit_install() {
   bun="$(bun_cmd)" || bun=bun
   # BUN_INSTALL keeps the package in the directory that
   # tool_docks_kit_present checks.
-  run env "BUN_INSTALL=$dir" "$bun" install -g docks-kit || return 1
+  run env "BUN_INSTALL=$dir" "$bun" add -g --no-cache docks-kit@latest || return 1
   path_prepend "$dir/bin"
 }
 
@@ -73,18 +81,19 @@ tool_docks_kit_sync_present() {
 tool_docks_kit_sync_install() {
   local log_file
 
+  docks_kit_platform_supported || return "$RC_UNSUPPORTED"
   bun_path_add
   omp_path_add
   require_cmd docks-kit docks-kit || return 1
   require_cmd omp omp || return 1
   require_cmd git git || return 1
   if [ "$DRY_RUN" = 1 ]; then
-    run docks-kit sync omp || return 1
+    run docks-kit sync || return 1
     return "$RC_SYNCED"
   fi
   log_file="$(cache_file docks-kit-sync.log)"
   mkdir -p "$CACHE_DIR" || return 1
-  if ! docks-kit sync omp >"$log_file" 2>&1; then
+  if ! docks-kit sync >"$log_file" 2>&1; then
     out_flush
     cat "$log_file"
     return 1

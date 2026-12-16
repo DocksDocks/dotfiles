@@ -156,6 +156,17 @@ test_ubuntu_all() {
   expect_output 'UV_NO_MODIFY_PATH=1' "$name"
   expect_output 'PROFILE=/dev/null' "$name"
   expect_output 'SHELL=/bin/sh BUN_INSTALL=' "$name"
+  expect_output 'bun add -g --no-cache docks-kit@latest' "$name"
+  expect_output 'docks-kit sync' "$name"
+  expect_no_output 'docks-kit sync omp' "$name"
+  expect_output 'claude-install.sh' "$name"
+  expect_output 'codex-install.sh' "$name"
+  expect_output 'CODEX_NON_INTERACTIVE=1' "$name"
+  expect_output 'agy-install.sh' "$name"
+  expect_output 'agy-home' "$name"
+  expect_output 'agents/claude/settings.json' "$name"
+  expect_output 'agents/codex/config.toml' "$name"
+  expect_output 'agents/agy/settings.json' "$name"
   expect_output "ENV=$case_home/.cache/dotfiles-install/pnpm-setup.rc" "$name"
   expect_output '[shell:.bashrc]' "$name"
   expect_output 'https://build.stencil.so/tern' "$name"
@@ -180,6 +191,17 @@ test_macos_arm64() {
   expect_output '[dry-run] brew install --cask docker-desktop' "$name"
   expect_output '[dry-run] brew install --cask tailscale-app' "$name"
   expect_output '[dry-run] brew install --cask github' "$name"
+  expect_output 'bun add -g --no-cache docks-kit@latest' "$name"
+  expect_output 'docks-kit sync' "$name"
+  expect_no_output 'docks-kit sync omp' "$name"
+  expect_output 'claude-install.sh' "$name"
+  expect_output 'codex-install.sh' "$name"
+  expect_output 'CODEX_NON_INTERACTIVE=1' "$name"
+  expect_output 'agy-install.sh' "$name"
+  expect_output 'agy-home' "$name"
+  expect_output 'agents/claude/settings.json' "$name"
+  expect_output 'agents/codex/config.toml' "$name"
+  expect_output 'agents/agy/settings.json' "$name"
   expect_output "PNPM_HOME=$case_home/Library/pnpm" "$name"
   expect_output 'Not applicable on this platform: 1' "$name"
   expect_output 'Routine syncs (run every time): 1' "$name"
@@ -256,12 +278,24 @@ test_omp_binary() {
   expect_no_output 'BUN_INSTALL=' "$name"
 }
 
+test_docks_kit_macos_intel() {
+  local name='docks-kit on macOS Intel'
+
+  new_case docks-kit-intel
+  run_installer DOTFILES_OS=macos DOTFILES_ARCH=amd64 --dry-run packages docks-kit docks-kit-sync
+  expect_status 0 "$name"
+  expect_no_changes "$name"
+  expect_output 'docks-kit [docks-kit] (amd64): https://github.com/DocksDocks/docks-kit' "$name"
+  expect_output 'docks-kit sync [docks-kit-sync] (amd64): https://github.com/DocksDocks/docks-kit' "$name"
+}
+
 test_ubuntu_all
 test_macos_arm64
 test_macos_intel_without_brew
 test_guards
 test_tern_hint
 test_omp_binary
+test_docks_kit_macos_intel
 
 printf 'Work directory (kept, not deleted): %s\n' "$work"
 if [ "$failures" -ne 0 ]; then

@@ -100,7 +100,7 @@ dry-run mode. A second run on a complete machine changes nothing.
 3. An install function returns 0 on success, 1 on failure, `RC_UNSUPPORTED`
    (3) when the platform or the architecture is not supported, and
    `RC_SYNCED` (4) when a step that runs on every run (such as
-   `docks-kit sync omp`) finished. The summary does not count a sync as new.
+   `docks-kit sync`) finished. The summary does not count a sync as new.
 4. Run `shellcheck -x` on the changed files, `tests/install-dry-run.sh`, and
    `tests/shell-profile.sh`.
 5. Update the package table in `README.md`.
