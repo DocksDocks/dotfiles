@@ -54,30 +54,48 @@ jobs:
         with:
           persist-credentials: false
 
-      - name: Check that the tag does not exist
+      - name: Check the tag and version order
         run: |
           if git ls-remote --exit-code --tags origin "refs/tags/$VERSION" >/dev/null; then
             printf '::error::The tag %s exists. A published tag never moves; choose a new version.\n' "$VERSION"
             exit 1
           fi
+          version_gt() {
+            local a="${1#v}" b="${2#v}" a1 a2 a3 b1 b2 b3
+            IFS=. read -r a1 a2 a3 <<<"$a"
+            IFS=. read -r b1 b2 b3 <<<"$b"
+            a1=$((10#$a1)) a2=$((10#$a2)) a3=$((10#$a3))
+            b1=$((10#$b1)) b2=$((10#$b2)) b3=$((10#$b3))
+            if [ "$a1" -ne "$b1" ]; then
+              [ "$a1" -gt "$b1" ]
+            elif [ "$a2" -ne "$b2" ]; then
+              [ "$a2" -gt "$b2" ]
+            else
+              [ "$a3" -gt "$b3" ]
+            fi
+          }
+          latest='v0.0.0'
+          while read -r _ ref; do
+            [ -n "$ref" ] || continue
+            tag="${ref#refs/tags/}"
+            if [[ "$tag" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]] && version_gt "$tag" "$latest"; then
+              latest="$tag"
+            fi
+          done < <(git ls-remote --tags --refs origin 'v*')
+          if ! version_gt "$VERSION" "$latest"; then
+            printf '::error::%s is not later than the latest release %s\n' "$VERSION" "$latest"
+            exit 1
+          fi
 
-      - name: Lint the scripts
+      - name: Install shellcheck
         run: |
           if ! command -v shellcheck >/dev/null 2>&1; then
             sudo apt-get update
             sudo apt-get install -y shellcheck
           fi
-          shellcheck --version
-          shellcheck -x install.sh release.sh xfce.sh .githooks/pre-commit lib/*.sh lib/os/*.sh lib/tools/*.sh tests/*.sh release/bootstrap.sh
-          shellcheck -s sh shell/*.sh
 
-      - name: Run the tests
-        run: |
-          bash tests/repo-hygiene.sh
-          bash tests/shell-profile.sh
-          bash tests/install-dry-run.sh
-          bash tests/agent-configs.sh
-          bash tests/bootstrap.sh
+      - name: Lint and run the tests
+        run: bash tests/check.sh
 
       - name: Build the release assets
         run: |
@@ -106,6 +124,14 @@ jobs:
             sha256sum -c SHA256SUMS
           )
 
+      - name: Smoke-test the built release assets
+        run: |
+          tmp_home="$(mktemp -d)"
+          DOTFILES_RELEASE_URL="file://$PWD/dist/" DOTFILES_OS=ubuntu DOTFILES_ARCH=amd64 \
+            HOME="$tmp_home" bash dist/install.sh --dry-run list
+          DOTFILES_RELEASE_URL="file://$PWD/dist/" DOTFILES_OS=macos DOTFILES_ARCH=arm64 \
+            HOME="$tmp_home" bash dist/install.sh --dry-run status
+
       - name: Keep the assets for the publish job
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
@@ -114,9 +140,26 @@ jobs:
           if-no-files-found: error
           retention-days: 1
 
+  test-macos:
+    name: Test on macOS (Bash 3.2)
+    runs-on: macos-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    steps:
+      - name: Check out the commit
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Run the tests with system Bash 3.2
+        run: |
+          /bin/bash --version
+          /bin/bash tests/check.sh --test
+
   publish:
     name: Attest and publish
-    needs: build
+    needs: [build, test-macos]
     runs-on: ubuntu-latest
     timeout-minutes: 10
     # Settings > Environments > release can require a reviewer and limit the
@@ -139,6 +182,10 @@ jobs:
 
       - name: Check the assets
         run: |
+          if ! [[ "$VERSION" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            printf '::error::The version must have the format vMAJOR.MINOR.PATCH; found %s\n' "$VERSION"
+            exit 1
+          fi
           cd dist
           sha256sum -c SHA256SUMS
           test -f install.sh
@@ -149,7 +196,7 @@ jobs:
         with:
           subject-path: |
             dist/install.sh
-            dist/dotfiles-v*.tar.gz
+            dist/dotfiles-${{ inputs.version }}.tar.gz
             dist/SHA256SUMS
 
       # The tag must still be free: a tag made after the build job would point

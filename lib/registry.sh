@@ -1,41 +1,41 @@
 # shellcheck shell=bash
 # Declarative package table and the dispatcher that installs one row.
-# A row is: id|label|bin|ubuntu spec|macos spec|link
-#   bin   A command name. When the adapter finds it, the package is present
-#         (this covers snap and manual installs). "-" skips the check.
-#   spec  "<method> <args...>". "-" is not supported on this OS (the summary
-#         shows the link). "n/a" is not applicable (no link).
+# A row is: id|label|bin|ubuntu spec|macos spec|link|groups
+#   bin     A command name. When the adapter finds it, the package is present
+#           (this covers snap and manual installs). "-" skips the check.
+#   spec    "<method> <args...>". "-" is not supported on this OS (the summary
+#           shows the link). "n/a" is not applicable (no link).
+#   groups  Space-separated group tags (core, agents, desktop).
 
 # The row order is the install order: a later row can need an earlier row.
 registry_rows() {
   cat <<'EOF'
-git|Git|-|apt git|formula git|https://git-scm.com/downloads
-gh|GitHub CLI|-|apt_repo github-cli gh|formula gh|https://cli.github.com/
-btop|btop|-|apt btop|formula btop|https://github.com/aristocratos/btop#installation
-php|PHP (distro default, 8.5 on 26.04)|-|apt php-cli php-curl php-mbstring php-xml php-zip php-intl php-sqlite3 php-bcmath php-gd|formula php|https://www.php.net/downloads.php
-composer|Composer|composer|tool composer|formula composer|https://getcomposer.org/download/
-uv|uv|-|tool uv|tool uv|https://docs.astral.sh/uv/getting-started/installation/
-python|Python (latest stable, uv)|-|tool python|tool python|https://www.python.org/downloads/
-node|Node.js LTS (nvm)|-|tool node|tool node|https://github.com/nvm-sh/nvm#installing-and-updating
-bun|Bun|-|tool bun|tool bun|https://bun.com/docs/installation
-pnpm|pnpm|-|tool pnpm|tool pnpm|https://pnpm.io/installation
-pnpm-store|pnpm global virtual store|-|tool pnpm_store|tool pnpm_store|https://pnpm.io/settings/node-modules
-omp|omp|-|tool omp|tool omp|https://omp.sh/
-docks-kit|docks-kit|-|tool docks_kit|tool docks_kit|https://github.com/DocksDocks/docks-kit
-docks-kit-sync|docks-kit sync|-|tool docks_kit_sync|tool docks_kit_sync|https://github.com/DocksDocks/docks-kit
-claude|Claude Code|-|tool claude|tool claude|https://code.claude.com/docs/en/setup
-codex|Codex CLI|-|tool codex|tool codex|https://developers.openai.com/codex/cli
-agy|Antigravity CLI|-|tool agy|tool agy|https://antigravity.google/docs/getting-started
-agent-configs|Agent configs|-|tool agent_configs|tool agent_configs|-
-docker|Docker Engine|-|apt_repo docker docker-ce docker-ce-cli containerd.io docker-buildx-plugin docker-compose-plugin docker-ce-rootless-extras uidmap dbus-user-session slirp4netns|cask docker-desktop Docker.app|https://docs.docker.com/get-started/get-docker/
-docker-rootless|Docker rootless mode|-|tool docker_rootless|n/a|https://docs.docker.com/engine/security/rootless/
-tailscale|Tailscale|-|apt_repo tailscale tailscale tailscale-archive-keyring|cask tailscale-app Tailscale.app|https://tailscale.com/download
-chrome|Google Chrome|google-chrome|deb chrome|cask google-chrome Google Chrome.app|https://www.google.com/chrome/
-discord|Discord|discord|deb discord|cask discord Discord.app|https://discord.com/download
-github-desktop|GitHub Desktop|-|n/a|cask github GitHub Desktop.app|https://desktop.github.com/download/
-vlc|VLC|vlc|apt vlc|cask vlc VLC.app|https://www.videolan.org/vlc/
-rustdesk|RustDesk|rustdesk|deb rustdesk|cask rustdesk RustDesk.app|https://rustdesk.com/download
-parsec|Parsec|parsecd|deb parsec|cask parsec Parsec.app|https://parsec.app/downloads
+git|Git|-|apt git|formula git|https://git-scm.com/downloads|core
+gh|GitHub CLI|-|apt_repo github-cli gh|formula gh|https://cli.github.com/|core
+btop|btop|-|apt btop|formula btop|https://github.com/aristocratos/btop#installation|core
+php|PHP (distro default, 8.5 on 26.04)|-|apt php-cli php-curl php-mbstring php-xml php-zip php-intl php-sqlite3 php-bcmath php-gd|formula php|https://www.php.net/downloads.php|core
+composer|Composer|composer|tool composer|formula composer|https://getcomposer.org/download/|core
+uv|uv|-|tool uv|tool uv|https://docs.astral.sh/uv/getting-started/installation/|core
+python|Python (latest stable, uv)|-|tool python|tool python|https://www.python.org/downloads/|core
+node|Node.js LTS (nvm)|-|tool node|tool node|https://github.com/nvm-sh/nvm#installing-and-updating|core
+bun|Bun|-|tool bun|tool bun|https://bun.com/docs/installation|core
+pnpm|pnpm|-|tool pnpm|tool pnpm|https://pnpm.io/installation|core
+pnpm-store|pnpm global virtual store|-|tool pnpm_store|tool pnpm_store|https://pnpm.io/settings/node-modules|core
+omp|omp|-|tool omp|tool omp|https://omp.sh/|agents
+docks-kit|docks-kit|-|tool docks_kit|tool docks_kit|https://github.com/DocksDocks/docks-kit|agents
+docks-kit-sync|docks-kit sync|-|tool docks_kit_sync|tool docks_kit_sync|https://github.com/DocksDocks/docks-kit|agents
+claude|Claude Code|-|tool claude|tool claude|https://code.claude.com/docs/en/setup|agents
+codex|Codex CLI|-|tool codex|tool codex|https://developers.openai.com/codex/cli|agents
+agy|Antigravity CLI|-|tool agy|tool agy|https://antigravity.google/docs/getting-started|agents
+docker|Docker Engine|-|apt_repo docker docker-ce docker-ce-cli containerd.io docker-buildx-plugin docker-compose-plugin docker-ce-rootless-extras uidmap dbus-user-session slirp4netns|cask docker-desktop Docker.app|https://docs.docker.com/get-started/get-docker/|core
+docker-rootless|Docker rootless mode|-|tool docker_rootless|n/a|https://docs.docker.com/engine/security/rootless/|core
+tailscale|Tailscale|-|apt_repo tailscale tailscale tailscale-archive-keyring|cask tailscale-app Tailscale.app|https://tailscale.com/download|core
+chrome|Google Chrome|google-chrome|deb chrome|cask google-chrome Google Chrome.app|https://www.google.com/chrome/|desktop
+discord|Discord|discord|deb discord|cask discord Discord.app|https://discord.com/download|desktop
+github-desktop|GitHub Desktop|-|n/a|cask github GitHub Desktop.app|https://desktop.github.com/download/|desktop
+vlc|VLC|vlc|apt vlc|cask vlc VLC.app|https://www.videolan.org/vlc/|desktop
+rustdesk|RustDesk|rustdesk|deb rustdesk|cask rustdesk RustDesk.app|https://rustdesk.com/download|desktop
+parsec|Parsec|parsecd|deb parsec|cask parsec Parsec.app|https://parsec.app/downloads|desktop
 EOF
 }
 
@@ -46,11 +46,17 @@ ROW_BIN=''
 ROW_UBUNTU=''
 ROW_MACOS=''
 ROW_LINK=''
+# shellcheck disable=SC2034  # Part of registry_lookup row metadata for callers.
+ROW_GROUPS=''
+
+# Spec parsed by registry_parse_spec.
+SPEC_METHOD=''
+SPEC_ARGS=()
 
 registry_lookup() {
-  local id label bin ubuntu macos link
+  local id label bin ubuntu macos link groups
 
-  while IFS='|' read -r id label bin ubuntu macos link; do
+  while IFS='|' read -r id label bin ubuntu macos link groups; do
     if [ "$id" = "$1" ]; then
       ROW_ID="$id"
       ROW_LABEL="$label"
@@ -58,6 +64,8 @@ registry_lookup() {
       ROW_UBUNTU="$ubuntu"
       ROW_MACOS="$macos"
       ROW_LINK="$link"
+      # shellcheck disable=SC2034  # Part of registry_lookup row metadata for callers.
+      ROW_GROUPS="$groups"
       return 0
     fi
   done < <(registry_rows)
@@ -83,6 +91,45 @@ registry_has_id() {
   return 1
 }
 
+registry_groups() {
+  local id label bin ubuntu macos link groups group seen=' '
+
+  while IFS='|' read -r id label bin ubuntu macos link groups; do
+    for group in $groups; do
+      case "$seen" in
+        *" $group "*) ;;
+        *)
+          seen="$seen$group "
+          printf '%s\n' "$group"
+          ;;
+      esac
+    done
+  done < <(registry_rows)
+}
+
+registry_has_group() {
+  local id label bin ubuntu macos link groups
+
+  [ -n "${1:-}" ] || return 1
+  while IFS='|' read -r id label bin ubuntu macos link groups; do
+    case " $groups " in
+      *" $1 "*) return 0 ;;
+    esac
+  done < <(registry_rows)
+  return 1
+}
+
+registry_group_ids() {
+  local id label bin ubuntu macos link groups
+
+  [ -n "${1:-}" ] || return 1
+  while IFS='|' read -r id label bin ubuntu macos link groups; do
+    case " $groups " in
+      *" $1 "*) printf '%s\n' "$id" ;;
+    esac
+  done < <(registry_rows)
+}
+
 # The spec of the row from registry_lookup for PLATFORM_OS.
 registry_spec() {
   case "$PLATFORM_OS" in
@@ -92,11 +139,28 @@ registry_spec() {
   esac
 }
 
-registry_list() {
-  local id label bin ubuntu macos link method
+# Split "<method> <args...>" into SPEC_METHOD and SPEC_ARGS. A cask spec has
+# two arguments: the token and an app name that can contain spaces.
+registry_parse_spec() {
+  local spec="$1" rest token
 
-  printf '%-16s %-30s %s\n' ID LABEL "METHOD ($PLATFORM_OS)"
-  while IFS='|' read -r id label bin ubuntu macos link; do
+  SPEC_METHOD="${spec%% *}"
+  rest="${spec#"$SPEC_METHOD"}"
+  rest="${rest# }"
+  if [ "$SPEC_METHOD" = cask ]; then
+    token="${rest%% *}"
+    rest="${rest#"$token"}"
+    SPEC_ARGS=("$token" "${rest# }")
+  else
+    IFS=' ' read -r -a SPEC_ARGS <<<"$rest"
+  fi
+}
+
+registry_list() {
+  local id label bin ubuntu macos link groups method
+
+  printf '%-16s %-8s %-30s %s\n' ID GROUP LABEL "METHOD ($PLATFORM_OS)"
+  while IFS='|' read -r id label bin ubuntu macos link groups; do
     case "$PLATFORM_OS" in
       ubuntu) method="${ubuntu%% *}" ;;
       *) method="${macos%% *}" ;;
@@ -104,17 +168,34 @@ registry_list() {
     if [ "$method" = - ]; then
       method='unsupported'
     fi
-    printf '%-16s %-30s %s\n' "$id" "$label" "$method"
+    printf '%-16s %-8s %-30s %s\n' "$id" "$groups" "$label" "$method"
   done < <(registry_rows)
+}
+
+# Generic capability and sync-type hooks for status and install dispatchers.
+method_tool_supported() {
+  declare -F "tool_${1}_supported" >/dev/null || return 0
+  "tool_${1}_supported"
+}
+
+method_tool_is_sync() {
+  declare -F "tool_${1:-}_is_sync" >/dev/null
+}
+
+registry_method_supported() {
+  local method="$1"
+
+  shift
+  declare -F "method_${method}_supported" >/dev/null || return 0
+  "method_${method}_supported" "$@"
 }
 
 # Read-only status of every registry row on this platform (no network, no writes).
 registry_status() {
-  local id label bin ubuntu macos link spec method rest token status color
-  local -a args
+  local id label bin ubuntu macos link groups spec status color
 
-  printf '  %-16s %-13s %s\n' ID STATUS LABEL
-  while IFS='|' read -r id label bin ubuntu macos link; do
+  printf '  %-16s %-13s %-8s %s\n' ID STATUS GROUP LABEL
+  while IFS='|' read -r id label bin ubuntu macos link groups; do
     case "$PLATFORM_OS" in
       ubuntu) spec="$ubuntu" ;;
       *) spec="$macos" ;;
@@ -129,33 +210,17 @@ registry_status() {
         color=2
         ;;
       *)
-        method="${spec%% *}"
-        rest="${spec#"$method"}"
-        rest="${rest# }"
-        if [ "$method" = cask ]; then
-          token="${rest%% *}"
-          rest="${rest#"$token"}"
-          args=("$token" "${rest# }")
-        else
-          IFS=' ' read -r -a args <<<"$rest"
-        fi
-        if [ "$id" = docks-kit ] || [ "$id" = docks-kit-sync ]; then
-          if ! docks_kit_platform_supported; then
-            status='unsupported'
-            color=33
-          elif [ "$id" = docks-kit-sync ]; then
-            status='sync'
-            color=36
-          elif "method_${method}_present" ${args[@]+"${args[@]}"} >/dev/null 2>&1; then
-            status='present'
-            color=32
-          else
-            status='missing'
-            color=33
-          fi
+        registry_parse_spec "$spec"
+        if ! registry_method_supported "$SPEC_METHOD" ${SPEC_ARGS[@]+"${SPEC_ARGS[@]}"}; then
+          status='unsupported'
+          color=33
+        elif [ "$SPEC_METHOD" = tool ] && [ "${#SPEC_ARGS[@]}" -gt 0 ] &&
+          method_tool_is_sync "${SPEC_ARGS[0]}"; then
+          status='sync'
+          color=36
         elif { [ "$bin" != - ] && os_has_command "$bin"; } ||
-          { declare -F "method_${method}_present" >/dev/null &&
-            "method_${method}_present" ${args[@]+"${args[@]}"} >/dev/null 2>&1; }; then
+          { declare -F "method_${SPEC_METHOD}_present" >/dev/null &&
+            "method_${SPEC_METHOD}_present" ${SPEC_ARGS[@]+"${SPEC_ARGS[@]}"} >/dev/null 2>&1; }; then
           status='present'
           color=32
         else
@@ -166,7 +231,7 @@ registry_status() {
     esac
     printf '  %-16s ' "$id"
     paint out "$color" "$(printf '%-13s' "$status")"
-    printf ' %s\n' "$label"
+    printf ' %-8s %s\n' "$groups" "$label"
   done < <(registry_rows)
 }
 
@@ -202,8 +267,7 @@ registry_record_success() {
 # never stops the run. An unchanged row joins the shared "Already present"
 # line; every other row gets its own "==>" header.
 install_package() {
-  local spec method rest token rc
-  local -a args
+  local spec rc
 
   registry_lookup "$1" || die "unknown package id: $1"
   spec="$(registry_spec)"
@@ -221,29 +285,17 @@ install_package() {
       ;;
   esac
 
-  method="${spec%% *}"
-  rest="${spec#"$method"}"
-  rest="${rest# }"
-  # A cask spec has two arguments: the token and an app name that can
-  # contain spaces. Other specs split on spaces.
-  if [ "$method" = cask ]; then
-    token="${rest%% *}"
-    rest="${rest#"$token"}"
-    args=("$token" "${rest# }")
-  else
-    IFS=' ' read -r -a args <<<"$rest"
-  fi
-
-  if ! declare -F "method_${method}_present" >/dev/null ||
-    ! declare -F "method_${method}_install" >/dev/null; then
+  registry_parse_spec "$spec"
+  if ! declare -F "method_${SPEC_METHOD}_present" >/dev/null ||
+    ! declare -F "method_${SPEC_METHOD}_install" >/dev/null; then
     step "$ROW_LABEL ($ROW_ID)"
-    warn "the $PLATFORM_OS adapter has no method '$method'"
-    record_result "$ROW_ID" "$ROW_LABEL" failed "$ROW_LINK" "no method $method"
+    warn "the $PLATFORM_OS adapter has no method '$SPEC_METHOD'"
+    record_result "$ROW_ID" "$ROW_LABEL" failed "$ROW_LINK" "no method $SPEC_METHOD"
     return 0
   fi
 
   if { [ "$ROW_BIN" != - ] && os_has_command "$ROW_BIN"; } ||
-    "method_${method}_present" ${args[@]+"${args[@]}"} >/dev/null; then
+    "method_${SPEC_METHOD}_present" ${SPEC_ARGS[@]+"${SPEC_ARGS[@]}"} >/dev/null; then
     quiet_add "$ROW_ID"
     record_result "$ROW_ID" "$ROW_LABEL" present "$ROW_LINK"
     return 0
@@ -252,7 +304,7 @@ install_package() {
   # The header prints with the first output of the install. A routine sync
   # that prints nothing joins the shared line instead.
   defer_step "$ROW_LABEL ($ROW_ID)"
-  if "method_${method}_install" ${args[@]+"${args[@]}"}; then
+  if "method_${SPEC_METHOD}_install" ${SPEC_ARGS[@]+"${SPEC_ARGS[@]}"}; then
     rc=0
   else
     rc=$?

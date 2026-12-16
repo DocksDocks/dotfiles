@@ -89,19 +89,20 @@ dry-run mode. A second run on a complete machine changes nothing.
 ## Adding a package
 
 1. Add a row to the heredoc in `registry_rows` in `lib/registry.sh`:
-   `id|label|bin|ubuntu spec|macos spec|link`. The row position is the install
-   order. Write `-` for an unsupported platform and `n/a` for a platform where
-   the package does not apply.
+   `id|label|bin|ubuntu spec|macos spec|link|groups`. The row position is the
+   install order. Write `-` for an unsupported platform and `n/a` for a platform
+   where the package does not apply. `groups` is a space-separated list from
+   `core`, `agents`, and `desktop`.
 2. Use an existing method (`apt`, `apt_repo`, `deb`, `formula`, `cask`) when one
    fits. Otherwise add a `method_<m>_present` and `method_<m>_install` pair to
    the adapter in `lib/os/`, or write a `tool <name>` spec and add a
    `tool_<name>_present` and `tool_<name>_install` pair in
-   `lib/tools/<name>.sh`.
+   `lib/tools/<name>.sh`. Optional `method_<m>_supported` / `tool_<name>_supported`
+   and `tool_<name>_is_sync` hooks refine `./install.sh status`.
 3. An install function returns 0 on success, 1 on failure, `RC_UNSUPPORTED`
    (3) when the platform or the architecture is not supported, and
    `RC_SYNCED` (4) when a step that runs on every run (such as
    `docks-kit sync`) finished. The summary does not count a sync as new.
-4. Run `shellcheck -x` on the changed files, `tests/repo-hygiene.sh`,
-   `tests/install-dry-run.sh`, `tests/shell-profile.sh`, and
-   `tests/agent-configs.sh`.
+4. Run `bash tests/check.sh` (which runs `shellcheck -x`,
+   `.githooks/pre-commit --all`, and all test suites).
 5. Update the package table in `README.md`.

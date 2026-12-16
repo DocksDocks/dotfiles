@@ -9,6 +9,10 @@ on:
 
 permissions: {}
 
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
 jobs:
   linux:
     name: Linux (Ubuntu)
@@ -22,23 +26,15 @@ jobs:
         with:
           persist-credentials: false
 
-      - name: Lint the scripts
+      - name: Install shellcheck
         run: |
           if ! command -v shellcheck >/dev/null 2>&1; then
             sudo apt-get update
             sudo apt-get install -y shellcheck
           fi
-          shellcheck --version
-          shellcheck -x install.sh release.sh xfce.sh .githooks/pre-commit lib/*.sh lib/os/*.sh lib/tools/*.sh tests/*.sh release/bootstrap.sh
-          shellcheck -s sh shell/*.sh
 
-      - name: Run the tests
-        run: |
-          bash tests/repo-hygiene.sh
-          bash tests/shell-profile.sh
-          bash tests/install-dry-run.sh
-          bash tests/agent-configs.sh
-          bash tests/bootstrap.sh
+      - name: Lint and run the tests
+        run: bash tests/check.sh
 
   macos:
     name: macOS (Bash 3.2)
@@ -55,8 +51,4 @@ jobs:
       - name: Run the tests with system Bash 3.2
         run: |
           /bin/bash --version
-          /bin/bash tests/repo-hygiene.sh
-          /bin/bash tests/shell-profile.sh
-          /bin/bash tests/install-dry-run.sh
-          /bin/bash tests/agent-configs.sh
-          /bin/bash tests/bootstrap.sh
+          /bin/bash tests/check.sh --test

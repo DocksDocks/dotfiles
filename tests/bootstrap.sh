@@ -270,6 +270,29 @@ test_bad_release_url() {
   expect_not_unpacked "$name"
 }
 
+test_cached_archive_reuse() {
+  local name='cached archive reuse'
+
+  new_case cached-archive
+  run_bootstrap file "$work/install.sh" ${platform_vars[@]+"${platform_vars[@]}"} --dry-run list
+  expect_status 0 "$name (initial)"
+  expect_output 'SHA-256 is correct' "$name (initial)"
+
+  # Second run reuses the verified archive without needing network/URL access.
+  run_bootstrap file "$work/install.sh" "DOTFILES_RELEASE_URL=file:///nonexistent-dotfiles-cache/" \
+    ${platform_vars[@]+"${platform_vars[@]}"} --dry-run list
+  expect_status 0 "$name (reuse)"
+  expect_output 'using verified cached archive' "$name (reuse)"
+  expect_output 'Platform:' "$name (reuse)"
+
+  # A corrupted cache must trigger a fresh download instead of being trusted.
+  printf 'tampered' >"$case_home/.cache/dotfiles-install/release/dotfiles-$tag.tar.gz"
+  run_bootstrap file "$work/install.sh" "DOTFILES_RELEASE_URL=file:///nonexistent-dotfiles-cache/" \
+    ${platform_vars[@]+"${platform_vars[@]}"} --dry-run list
+  expect_failure "$name (tampered cache)"
+  expect_output 'the download failed' "$name (tampered cache)"
+}
+
 build_archive
 render "$work/install.sh" "$archive_sha"
 choose_platform
@@ -279,6 +302,7 @@ test_pipe_all_macos
 test_tampered_archive
 test_unrendered_template
 test_bad_release_url
+test_cached_archive_reuse
 
 printf 'Work directory (kept, not deleted): %s\n' "$work"
 if [ "$failures" -ne 0 ]; then

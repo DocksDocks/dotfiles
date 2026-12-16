@@ -142,6 +142,7 @@ download() {
   esac
   if [ "$BOOT_DOWNLOAD_TOOL" = curl ]; then
     curl --proto "$proto" --proto-redir '=https' --tlsv1.2 \
+      --connect-timeout 15 --max-time 300 \
       --fail --silent --show-error --location --retry 3 \
       --output "$file" "$url" </dev/null
     return
@@ -149,7 +150,8 @@ download() {
   if [ "$proto" != '=https' ]; then
     fail "a file:// release URL needs curl: $url"
   fi
-  wget --https-only --quiet --tries=3 --output-document="$file" "$url" </dev/null
+  wget --https-only --quiet --connect-timeout=15 --timeout=300 --tries=3 \
+    --output-document="$file" "$url" </dev/null
 }
 
 # sha256_of <file>: print the SHA-256 of the file in lowercase hex.
@@ -187,16 +189,20 @@ main() {
   archive="$dir/$name.tar.gz"
   mkdir -p -- "$dir"
 
-  say "Release $tag: download $base$name.tar.gz"
-  if ! download "$base$name.tar.gz" "$archive"; then
-    fail "the download failed: $base$name.tar.gz"
-  fi
+  if [ -f "$archive" ] && [ "$(sha256_of "$archive")" = "$sha" ]; then
+    say "Release $tag: using verified cached archive ($sha)"
+  else
+    say "Release $tag: download $base$name.tar.gz"
+    if ! download "$base$name.tar.gz" "$archive"; then
+      fail "the download failed: $base$name.tar.gz"
+    fi
 
-  actual="$(sha256_of "$archive")"
-  if [ "$actual" != "$sha" ]; then
-    fail "integrity check failed: the SHA-256 of $archive is $actual, but release $tag needs $sha. The file is damaged or changed. Nothing was unpacked."
+    actual="$(sha256_of "$archive")"
+    if [ "$actual" != "$sha" ]; then
+      fail "integrity check failed: the SHA-256 of $archive is $actual, but release $tag needs $sha. The file is damaged or changed. Nothing was unpacked."
+    fi
+    say "SHA-256 is correct: $sha"
   fi
-  say "SHA-256 is correct: $sha"
 
   tar -x -z --no-same-owner -f "$archive" -C "$dir" </dev/null
   installer="$dir/$name/install.sh"

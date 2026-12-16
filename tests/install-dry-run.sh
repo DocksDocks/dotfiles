@@ -239,6 +239,12 @@ test_guards() {
   run_installer --help
   expect_status 0 'help'
   expect_output 'docks-kit-sync' 'help'
+  expect_output 'configs' 'help'
+  expect_output '@agents' 'help'
+
+  run_installer --dry-run packages @nope
+  expect_status 2 'unknown package group'
+  expect_output 'unknown package group: @nope' 'unknown package group'
 
   case_home=/
   run_installer --dry-run list
@@ -332,6 +338,86 @@ test_status_command() {
   expect_output '==> Agent configs' "$name"
   expect_output '==> Shell' "$name"
   expect_output '==> Hooks' "$name"
+  expect_no_output 'agent-configs' "$name"
+}
+
+test_package_groups() {
+  local name='package groups'
+
+  # @agents alone assumes bun (from @core) is already installed; with bun
+  # present it must plan only the agent tools and skip @core/@desktop/configs.
+  new_case group-agents
+  mkdir -p "$case_home/.bun/bin"
+  printf '#!/bin/sh\nexit 0\n' >"$case_home/.bun/bin/bun"
+  chmod +x "$case_home/.bun/bin/bun"
+  run_installer DOTFILES_OS=ubuntu DOTFILES_ARCH=amd64 --dry-run packages @agents
+  expect_status 0 "$name (@agents)"
+  expect_output 'omp-install.sh' "$name (@agents)"
+  expect_output 'docks-kit' "$name (@agents)"
+  expect_output 'docks-kit sync' "$name (@agents)"
+  expect_output 'claude-install.sh' "$name (@agents)"
+  expect_output 'codex-install.sh' "$name (@agents)"
+  expect_output 'agy-install.sh' "$name (@agents)"
+  expect_no_output 'brew install' "$name (@agents)"
+  expect_no_output 'tailscale-archive-keyring' "$name (@agents)"
+  expect_no_output 'google-chrome' "$name (@agents)"
+  expect_no_output 'agents/claude/settings.json' "$name (@agents)"
+
+  # Combining @core @agents works on a completely empty home (e.g. headless VPS).
+  new_case group-core-agents
+  run_installer DOTFILES_OS=macos DOTFILES_ARCH=arm64 --dry-run packages @core @agents
+  expect_status 0 "$name (@core @agents)"
+  expect_no_changes "$name (@core @agents)"
+  expect_output 'bun-install.sh' "$name (@core @agents)"
+  expect_output 'bun add -g --no-cache docks-kit@latest' "$name (@core @agents)"
+  expect_output 'docks-kit sync' "$name (@core @agents)"
+  expect_output 'claude-install.sh' "$name (@core @agents)"
+  expect_no_output 'google-chrome' "$name (@core @agents)"
+  expect_no_output 'discord' "$name (@core @agents)"
+
+  new_case group-desktop
+  write_brew_stub "$case_bin/brew" "$case_marker"
+  run_installer DOTFILES_OS=macos DOTFILES_ARCH=arm64 --dry-run packages @desktop
+  expect_status 0 "$name (@desktop)"
+  expect_no_changes "$name (@desktop)"
+  expect_output '[dry-run] brew install --cask google-chrome' "$name (@desktop)"
+  expect_output '[dry-run] brew install --cask parsec' "$name (@desktop)"
+  expect_no_output '[dry-run] brew install gh' "$name (@desktop)"
+  expect_no_output 'uv-install.sh' "$name (@desktop)"
+}
+
+test_configs_command() {
+  local name='configs command'
+
+  new_case configs
+  write_brew_stub "$case_bin/brew" "$case_marker"
+  run_installer DOTFILES_OS=macos DOTFILES_ARCH=arm64 --dry-run configs
+  expect_status 0 "$name"
+  expect_no_changes "$name"
+  expect_output 'agents/claude/settings.json' "$name"
+  expect_output 'agents/codex/config.toml' "$name"
+  expect_output 'agents/agy/settings.json' "$name"
+  expect_no_output 'brew' "$name"
+}
+
+test_status_platform_accuracy() {
+  local name='status accuracy'
+
+  new_case status-ubuntu-arm64
+  run_installer DOTFILES_OS=ubuntu DOTFILES_ARCH=arm64 --dry-run status
+  expect_status 0 "$name (ubuntu arm64)"
+  expect_no_output_regex '^[[:space:]]*discord[[:space:]]+missing' "$name (ubuntu arm64)"
+  grep -Eq 'discord[[:space:]]+unsupported' "$case_out" || fail "$name: discord not unsupported on ubuntu arm64"
+  grep -Eq 'parsec[[:space:]]+unsupported' "$case_out" || fail "$name: parsec not unsupported on ubuntu arm64"
+  grep -Eq 'docks-kit-sync[[:space:]]+sync' "$case_out" || fail "$name: docks-kit-sync not sync"
+
+  new_case status-macos-intel
+  run_installer DOTFILES_OS=macos DOTFILES_ARCH=amd64 --dry-run status
+  expect_status 0 "$name (macos amd64)"
+  grep -Eq 'docks-kit[[:space:]]+unsupported' "$case_out" || fail "$name: docks-kit not unsupported on macos amd64"
+  grep -Eq 'git[[:space:]]+unsupported' "$case_out" || fail "$name: git not unsupported without brew on macos amd64"
+  grep -Eq 'uv[[:space:]]+missing' "$case_out" || fail "$name: uv not missing on macos amd64"
+  grep -Eq 'claude[[:space:]]+missing' "$case_out" || fail "$name: claude not missing on macos amd64"
 }
 
 test_ubuntu_all
@@ -343,6 +429,9 @@ test_omp_binary
 test_docks_kit_macos_intel
 test_ubuntu_rustdesk_deb
 test_status_command
+test_package_groups
+test_configs_command
+test_status_platform_accuracy
 
 printf 'Work directory (kept, not deleted): %s\n' "$work"
 if [ "$failures" -ne 0 ]; then

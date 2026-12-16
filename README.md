@@ -24,6 +24,7 @@ of [Usage](#usage) works:
 
 ```bash
 curl -fsSL https://github.com/DocksDocks/dotfiles/releases/latest/download/install.sh | bash -s -- --dry-run
+curl -fsSL https://github.com/DocksDocks/dotfiles/releases/latest/download/install.sh | bash -s -- --dry-run packages @core @agents
 curl -fsSL https://github.com/DocksDocks/dotfiles/releases/latest/download/install.sh | bash -s -- --dry-run packages gh docker
 ```
 
@@ -106,65 +107,66 @@ Do not run the installer as root. It asks for the sudo password once, when a
 step needs root.
 
 ```text
-./install.sh [--dry-run|-n] [all | packages [id...] | shell | hooks | list | status]
+./install.sh [--dry-run|-n] [all | packages [id|@group...] | configs | shell | hooks | list | status]
 ```
 
 | Command | Effect |
 | --- | --- |
-| `all` (default) | Enables the Git hooks, installs all packages, wires the shell profile, and prints the summary |
-| `packages [id...]` | Installs all packages, or only the given ids in registry order, and prints the summary |
+| `all` (default) | Enables the Git hooks, installs all packages, syncs agent configs, wires the shell profile, and prints the summary |
+| `packages [id\|@group...]` | Installs all packages, or only the given ids / `@group` names (`@core`, `@agents`, `@desktop`) in registry order, and prints the summary |
+| `configs` | Syncs raw debloated agent configs from [`agents/`](agents/) |
 | `shell` | Wires the shell profile into the rc files |
 | `hooks` | Sets `core.hooksPath` of this clone to `.githooks` |
-| `list` | Prints the registry for this platform |
+| `list` | Prints the registry (with groups) for this platform |
 | `status` | Shows package, config, shell, and hook status without making changes |
 
-An unknown id stops the run before any change. Before it installs packages,
+An unknown id or group stops the run before any change. Before it installs packages,
 the installer prepares the system. On Ubuntu, it installs `ca-certificates`,
 `curl`, and `unzip`. On Apple Silicon, it installs Homebrew when `brew` is
 missing.
 
 For tests, `DOTFILES_OS` (`ubuntu` or `macos`) and `DOTFILES_ARCH` (`amd64` or
 `arm64`) replace the detected platform. The installer accepts them only with
-`--dry-run` or with the `shell` command.
+`--dry-run`, `configs`, or `shell`.
 
 Rootless Docker needs a login session of your user. Run the installer from a
 desktop terminal or an SSH login, not through `sudo` or `su`.
 
 ## Packages
 
-`lib/registry.sh` lists the packages in install order. A `-` means that the
-platform is not supported, and the summary prints the download link. `n/a`
-means that the package does not apply to the platform.
+`lib/registry.sh` lists the packages in install order, with group tags
+(`core`, `agents`, `desktop`). A `-` means that the platform is not supported,
+and the summary prints the download link. `n/a` means that the package does not
+apply to the platform.
 
-| Id | Ubuntu method | macOS method | Notes |
-| --- | --- | --- | --- |
-| `git` | apt `git` | formula `git` | |
-| `gh` | apt repository `github-cli` | formula `gh` | GitHub CLI |
-| `btop` | apt `btop` | formula `btop` | |
-| `php` | apt `php-*` metapackages | formula `php` | PHP CLI and common extensions (`php8.5-*` on Ubuntu 26.04) |
-| `composer` | tool `composer` | formula `composer` | Ubuntu: official installer with signature check, into `~/.local/bin` |
-| `uv` | tool `uv` | tool `uv` | Official installer, into `~/.local/bin` |
-| `python` | tool `python` | tool `python` | Latest stable CPython through uv, as the default `python3` |
-| `node` | tool `node` | tool `node` | Node.js LTS through nvm, in `~/.nvm` |
-| `bun` | tool `bun` | tool `bun` | Official installer, into `~/.bun` |
-| `pnpm` | tool `pnpm` | tool `pnpm` | Official installer, into `PNPM_HOME` |
-| `pnpm-store` | tool `pnpm_store` | tool `pnpm_store` | Sets the pnpm global virtual store |
-| `omp` | tool `omp` | tool `omp` | Official installer in binary mode (`--binary`), into `~/.local/bin`. Never through bun |
-| `docks-kit` | tool `docks_kit` | tool `docks_kit` | `bun add -g --no-cache docks-kit@latest` (Linux and Apple Silicon macOS) |
-| `docks-kit-sync` | tool `docks_kit_sync` | tool `docks_kit_sync` | Runs `docks-kit sync` on every run |
-| `claude` | tool `claude` | tool `claude` | Official native installer, into `~/.local/bin` |
-| `codex` | tool `codex` | tool `codex` | Official standalone installer, into `~/.local/bin` |
-| `agy` | tool `agy` | tool `agy` | Official native installer, into `~/.local/bin` |
-| `agent-configs` | tool `agent_configs` | tool `agent_configs` | Installs raw debloated configs from `agents/` |
-| `docker` | apt repository `docker` | cask `docker-desktop` | Ubuntu: Docker Engine for rootless mode |
-| `docker-rootless` | tool `docker_rootless` | n/a | Ubuntu: rootless daemon for the current user |
-| `tailscale` | apt repository `tailscale` | cask `tailscale-app` | |
-| `chrome` | `.deb` `chrome` | cask `google-chrome` | |
-| `discord` | `.deb` `discord` | cask `discord` | Ubuntu: amd64 only |
-| `github-desktop` | n/a | cask `github` | GitHub publishes no Linux build |
-| `vlc` | apt `vlc` | cask `vlc` | |
-| `rustdesk` | `.deb` `rustdesk` | cask `rustdesk` | |
-| `parsec` | `.deb` `parsec` | cask `parsec` | Ubuntu: amd64 only |
+| Id | Group | Ubuntu method | macOS method | Notes |
+| --- | --- | --- | --- | --- |
+| `git` | `core` | apt `git` | formula `git` | |
+| `gh` | `core` | apt repository `github-cli` | formula `gh` | GitHub CLI |
+| `btop` | `core` | apt `btop` | formula `btop` | |
+| `php` | `core` | apt `php-*` metapackages | formula `php` | PHP CLI and common extensions (`php8.5-*` on Ubuntu 26.04) |
+| `composer` | `core` | tool `composer` | formula `composer` | Ubuntu: official installer with signature check, into `~/.local/bin` |
+| `uv` | `core` | tool `uv` | tool `uv` | Official installer, into `~/.local/bin` |
+| `python` | `core` | tool `python` | tool `python` | Latest stable CPython through uv, as the default `python3` |
+| `node` | `core` | tool `node` | tool `node` | Node.js LTS through nvm, in `~/.nvm` |
+| `bun` | `core` | tool `bun` | tool `bun` | Official installer, into `~/.bun` |
+| `pnpm` | `core` | tool `pnpm` | tool `pnpm` | Official installer, into `PNPM_HOME` |
+| `pnpm-store` | `core` | tool `pnpm_store` | tool `pnpm_store` | Sets the pnpm global virtual store |
+| `omp` | `agents` | tool `omp` | tool `omp` | Official installer in binary mode (`--binary`), into `~/.local/bin`. Never through bun |
+| `docks-kit` | `agents` | tool `docks_kit` | tool `docks_kit` | `bun add -g --no-cache docks-kit@latest` (Linux and Apple Silicon macOS) |
+| `docks-kit-sync` | `agents` | tool `docks_kit_sync` | tool `docks_kit_sync` | Runs `docks-kit sync` on every run |
+| `claude` | `agents` | tool `claude` | tool `claude` | Official native installer, into `~/.local/bin` |
+| `codex` | `agents` | tool `codex` | tool `codex` | Official standalone installer, into `~/.local/bin` |
+| `agy` | `agents` | tool `agy` | tool `agy` | Official native installer, into `~/.local/bin` |
+| `docker` | `core` | apt repository `docker` | cask `docker-desktop` | Ubuntu: Docker Engine for rootless mode |
+| `docker-rootless` | `core` | tool `docker_rootless` | n/a | Ubuntu: rootless daemon for the current user |
+| `tailscale` | `core` | apt repository `tailscale` | cask `tailscale-app` | |
+| `chrome` | `desktop` | `.deb` `chrome` | cask `google-chrome` | |
+| `discord` | `desktop` | `.deb` `discord` | cask `discord` | Ubuntu: amd64 only |
+| `github-desktop` | `desktop` | n/a | cask `github` | GitHub publishes no Linux build |
+| `vlc` | `desktop` | apt `vlc` | cask `vlc` | |
+| `rustdesk` | `desktop` | `.deb` `rustdesk` | cask `rustdesk` | |
+| `parsec` | `desktop` | `.deb` `parsec` | cask `parsec` | Ubuntu: amd64 only |
 
 Methods: `apt` installs from the Ubuntu archive. `apt_repo` first adds the
 vendor key and apt source. `deb` downloads a vendor `.deb` file. `formula` and
@@ -239,15 +241,18 @@ configuration without a full run, run `docks-kit sync`.
 
 The tracked raw configurations in [`agents/`](agents/) target:
 
-- `~/.claude/settings.json` (`agents/claude/settings.json`)
-- `~/.codex/config.toml` (`agents/codex/config.toml`)
-- `~/.gemini/antigravity-cli/settings.json` (`agents/agy/settings.json`)
+- `~/.claude/settings.json` (`agents/claude/settings.json`, `replace`)
+- `~/.codex/config.toml` (`agents/codex/config.toml`, `replace`)
+- `~/.gemini/antigravity-cli/settings.json` (`agents/agy/settings.json`, `merge-json`)
 
 They disable telemetry, analytics, error reporting, feedback surveys,
 auto-memory, bundled/cloud-synced skills, plugins, and app connectors while
 keeping repository `CLAUDE.md`/`AGENTS.md` files, native subagents, and CLI
-auto-updates enabled. The `agent-configs` package is idempotent and copies any
-differing target file to `<file>.backup.<timestamp>` before replacing it.
+auto-updates enabled. `./install.sh configs` (and `all`) is idempotent and
+copies any differing target file to `<file>.backup.<timestamp>` first. For
+`merge-json` files (`agy`), only the managed template keys are checked and
+deep-merged so local runtime keys such as `trustedWorkspaces` and `colorScheme`
+are preserved.
 
 Note for Antigravity CLI (`agy`): `agy` stores **Enable Telemetry** with your
 Google account rather than in `settings.json` (and strips the deprecated
@@ -306,16 +311,20 @@ for a confirmation (`--yes` skips it), starts the
 prints the release URL. It never creates a tag itself. Without the script, run
 `gh workflow run release.yml --ref main -f version=vX.Y.Z`.
 
-The workflow has two jobs:
+The workflow has three jobs:
 
-1. **Test and build** has read-only permissions. It checks the version, runs
-   shellcheck and the [tests](#tests), and builds the archive with
-   `git archive`. It writes the version and the archive SHA-256 into
-   [`release/bootstrap.sh`](release/bootstrap.sh) to make `install.sh`, and
-   writes `SHA256SUMS`.
-2. **Attest and publish** has write permissions and runs no repository code.
-   It checks the assets against `SHA256SUMS`, attests each asset, tags the
-   tested commit, and publishes the release.
+1. **Test and build** (`ubuntu-latest`) has read-only permissions. It checks the
+   version and tag order, runs [`tests/check.sh`](tests/check.sh) (shellcheck,
+   pre-commit secret/path checks, and all tests), builds the archive with
+   `git archive`, writes the version and archive SHA-256 into
+   [`release/bootstrap.sh`](release/bootstrap.sh) to make `install.sh`, writes
+   `SHA256SUMS`, and smoke-tests the built `install.sh` against the archive.
+2. **Test on macOS (Bash 3.2)** (`macos-latest`) has read-only permissions and
+   runs [`tests/check.sh`](tests/check.sh) (`--test`) under system `/bin/bash`.
+3. **Attest and publish** (`ubuntu-latest`, needing both test jobs) has write
+   permissions and runs no repository code. It checks the assets against
+   `SHA256SUMS`, attests each asset, tags the tested commit, and publishes the
+   release.
 
 Rules for releases:
 
@@ -335,13 +344,15 @@ Follow [Adding a package](AGENTS.md#adding-a-package) in `AGENTS.md`.
 
 ## Tests
 
-Run each test from the repository root, for example
+Run the full lint, pre-commit, and test suite from the repository root with
+`bash tests/check.sh`, or run an individual suite such as
 `bash tests/install-dry-run.sh`.
 
 | Test | Checks |
 | --- | --- |
+| `tests/check.sh` | Shared runner for `shellcheck`, `.githooks/pre-commit --all`, and all suites (`--lint`, `--test`) |
 | `tests/repo-hygiene.sh` | Static safety, Bash 3.2, shellcheck reason, docs, and workflow pin checks |
-| `tests/install-dry-run.sh` | Dry runs of the installer on each platform and architecture override |
+| `tests/install-dry-run.sh` | Dry runs of the installer across platforms, groups, `configs`, and `status` |
 | `tests/shell-profile.sh` | The rc block, lazy nvm loading, and the shell profile |
-| `tests/agent-configs.sh` | Raw agent config syntax, installs, backups, and dry-run isolation |
-| `tests/bootstrap.sh` | The release bootstrap: a local archive, the `file` and `curl \| bash` forms, an integrity failure, and the unrendered template |
+| `tests/agent-configs.sh` | Raw agent config syntax, installs, `merge-json`, backups, and dry-run isolation |
+| `tests/bootstrap.sh` | The release bootstrap: a local archive, cache reuse, `file` and `curl \| bash` forms, integrity failures, and the unrendered template |

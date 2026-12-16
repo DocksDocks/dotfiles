@@ -87,32 +87,75 @@ patterns=(
   "(${linux_home_root}/[^/\"'[:space:]]+|${macos_home_root}/[^/\"'[:space:]]+|${windows_home_root}\\\\[^\\\\[:space:]]+)"
 )
 
-while IFS= read -r -d '' path; do
+mode_all=0
+for arg in "$@"; do
+  case "$arg" in
+    --all) mode_all=1 ;;
+    *)
+      printf 'pre-commit: unknown option: %s\n' "$arg" >&2
+      exit 2
+      ;;
+  esac
+done
+
+repo_root="$(git rev-parse --show-toplevel 2>/dev/null || true)"
+if [ -z "$repo_root" ]; then
+  script_dir="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
+  repo_root="$(cd -- "$script_dir/.." && pwd)"
+fi
+
+scan_path() {
+  local path="$1" mode added='' deleted='' index
+
   if is_sensitive_path "$path"; then
     report_failure "sensitive filename or runtime path" "$path"
-    continue
+    return 0
   fi
 
-  mode="$(git ls-files --stage -- "$path" | awk 'NR == 1 { print $1 }')"
+  mode="$(git -C "$repo_root" ls-files --stage -- "$path" | awk 'NR == 1 { print $1 }')"
   if [[ "$mode" == "160000" ]]; then
     report_failure "a submodule in this allowlisted repository" "$path"
-    continue
+    return 0
   fi
 
-  IFS=$'\t' read -r added deleted _ < <(
-    git diff --cached --numstat -- "$path"
-  )
+  if [ "$mode_all" = 1 ]; then
+    [ -f "$repo_root/$path" ] || return 0
+    IFS=$'\t' read -r added deleted _ < <(
+      git -C "$repo_root" diff --no-index --numstat -- /dev/null "$repo_root/$path" || true
+    ) || true
+  else
+    IFS=$'\t' read -r added deleted _ < <(
+      git -C "$repo_root" diff --cached --numstat -- "$path" || true
+    ) || true
+  fi
   if [[ "${added:-}" == "-" && "${deleted:-}" == "-" ]]; then
     report_failure "a binary file" "$path"
-    continue
+    return 0
   fi
 
   for index in "${!patterns[@]}"; do
-    if git show ":$path" | grep -Eiq -- "${patterns[$index]}"; then
-      report_failure "${pattern_names[$index]}" "$path"
+    if [ "$mode_all" = 1 ]; then
+      if grep -Eiq -- "${patterns[$index]}" "$repo_root/$path"; then
+        report_failure "${pattern_names[$index]}" "$path"
+      fi
+    else
+      if git -C "$repo_root" show ":$path" | grep -Eiq -- "${patterns[$index]}"; then
+        report_failure "${pattern_names[$index]}" "$path"
+      fi
     fi
   done
-done < <(git diff --cached --name-only --diff-filter=ACMR -z)
+}
+
+if [ "$mode_all" = 1 ]; then
+  while IFS= read -r -d '' path; do
+    [ -e "$repo_root/$path" ] || [ -L "$repo_root/$path" ] || continue
+    scan_path "$path"
+  done < <(git -C "$repo_root" ls-files -z)
+else
+  while IFS= read -r -d '' path; do
+    scan_path "$path"
+  done < <(git -C "$repo_root" diff --cached --name-only --diff-filter=ACMR -z)
+fi
 
 if (( failures != 0 )); then
   printf '%s\n' \

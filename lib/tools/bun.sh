@@ -51,6 +51,10 @@ docks_kit_platform_supported() {
   return 0
 }
 
+tool_docks_kit_supported() {
+  docks_kit_platform_supported
+}
+
 tool_docks_kit_present() {
   [ -e "$(bun_dir)/bin/docks-kit" ]
 }
@@ -68,6 +72,14 @@ tool_docks_kit_install() {
   # tool_docks_kit_present checks.
   run env "BUN_INSTALL=$dir" "$bun" add -g --no-cache docks-kit@latest || return 1
   path_prepend "$dir/bin"
+}
+
+tool_docks_kit_sync_supported() {
+  docks_kit_platform_supported
+}
+
+tool_docks_kit_sync_is_sync() {
+  return 0
 }
 
 # The sync is idempotent and runs on each install, so it is never present.

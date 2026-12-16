@@ -51,6 +51,7 @@ check_bash32_compat() {
   local -a files=(
     "$repo_root/install.sh"
     "$repo_root/release/bootstrap.sh"
+    "$repo_root/.githooks/pre-commit"
     "$repo_root"/lib/*.sh
     "$repo_root"/lib/os/*.sh
     "$repo_root"/lib/tools/*.sh

@@ -51,17 +51,35 @@ print_wrapped_ids() {
   printf '%s\n' "$line"
 }
 
+print_wrapped_groups() {
+  local group line='  '
+
+  while IFS= read -r group; do
+    if [ "${#line}" -gt 2 ] && [ $((${#line} + ${#group} + 2)) -gt 76 ]; then
+      printf '%s\n' "$line"
+      line='  '
+    fi
+    if [ "$line" = '  ' ]; then
+      line="$line@$group"
+    else
+      line="$line @$group"
+    fi
+  done < <(registry_groups)
+  printf '%s\n' "$line"
+}
+
 usage() {
   local name="${0##*/}"
 
   cat <<EOF
-Usage: $name [--dry-run|-n] [all | packages [id...] | shell | hooks | list | status]
+Usage: $name [--dry-run|-n] [all | packages [id|@group...] | configs | shell | hooks | list | status]
        $name --help
 
 Commands:
-  all       Enable the Git hooks, install all packages, and wire the shell
-            profile. This is the default.
-  packages  Install all packages, or only the given ids.
+  all       Enable Git hooks, install packages, sync agent configs, and wire
+            the shell profile. This is the default.
+  packages  Install all packages, or only the given ids or @group names.
+  configs   Sync raw agent CLI configurations from agents/.
   shell     Wire the shared shell profile into the shell rc files.
   hooks     Enable the Git hooks of this repository (.githooks).
   list      Show the packages and the install method on this platform.
@@ -71,13 +89,15 @@ Options:
   -n, --dry-run  Show the commands, but make no changes.
   -h, --help     Show this help.
 
-Environment (only with --dry-run or the shell command):
+Environment (only with --dry-run, configs, or the shell command):
   DOTFILES_OS=ubuntu|macos    Use this OS instead of the detected OS.
   DOTFILES_ARCH=amd64|arm64   Use this CPU architecture instead of the
                               detected architecture.
 
-Package ids (install order):
+Package groups:
 EOF
+  print_wrapped_groups
+  printf '\nPackage ids (install order):\n'
   print_wrapped_ids
 }
 
@@ -88,7 +108,7 @@ usage_error() {
 }
 
 parse_args() {
-  local arg
+  local arg group gid
 
   while [ "$#" -gt 0 ]; do
     arg="$1"
@@ -100,12 +120,23 @@ parse_args() {
       *)
         if [ -z "$COMMAND" ]; then
           case "$arg" in
-            all | packages | shell | hooks | list | status) COMMAND="$arg" ;;
+            all | packages | configs | shell | hooks | list | status) COMMAND="$arg" ;;
             *) usage_error "unknown command: $arg" ;;
           esac
         elif [ "$COMMAND" = packages ]; then
-          registry_has_id "$arg" || usage_error "unknown package id: $arg"
-          PACKAGE_IDS[${#PACKAGE_IDS[@]}]="$arg"
+          case "$arg" in
+            @*)
+              group="${arg#@}"
+              registry_has_group "$group" || usage_error "unknown package group: $arg"
+              while IFS= read -r gid; do
+                [ -n "$gid" ] && PACKAGE_IDS[${#PACKAGE_IDS[@]}]="$gid"
+              done < <(registry_group_ids "$group")
+              ;;
+            *)
+              registry_has_id "$arg" || usage_error "unknown package id: $arg"
+              PACKAGE_IDS[${#PACKAGE_IDS[@]}]="$arg"
+              ;;
+          esac
         else
           usage_error "the $COMMAND command takes no arguments: $arg"
         fi
@@ -258,12 +289,14 @@ run_command() {
       end_step
       prepare_os
       install_packages
+      install_agent_configs
       wire_shell_profile
       ;;
     packages)
       prepare_os
       install_packages ${PACKAGE_IDS[@]+"${PACKAGE_IDS[@]}"}
       ;;
+    configs) install_agent_configs ;;
     shell) wire_shell_profile ;;
     hooks)
       install_git_hooks

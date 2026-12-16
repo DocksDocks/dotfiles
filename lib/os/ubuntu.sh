@@ -371,6 +371,15 @@ apt_repo_write_source() {
   apt_install_root_file "$tmp" "$dest"
 }
 
+method_apt_repo_supported() {
+  local repo_id="${1:-}"
+  local repo_uri='' repo_suite='' repo_component='' repo_key_url=''
+  local repo_key_path='' repo_file='' repo_archs='' repo_key_refresh=0
+
+  apt_repo_spec "$repo_id" || return 1
+  ubuntu_arch_supported "$repo_archs"
+}
+
 method_apt_repo_present() {
   local repo_id="${1:-}"
   local repo_uri='' repo_suite='' repo_component='' repo_key_url=''
@@ -492,6 +501,13 @@ deb_url() {
     rustdesk) rustdesk_deb_url ;;
     *) return 1 ;;
   esac
+}
+
+method_deb_supported() {
+  local deb_pkg='' deb_archs=''
+
+  deb_spec "${1:-}" || return 1
+  ubuntu_arch_supported "$deb_archs"
 }
 
 method_deb_present() {

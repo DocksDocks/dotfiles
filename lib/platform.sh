@@ -130,12 +130,12 @@ platform_override_arch() {
 
 # The DOTFILES_OS and DOTFILES_ARCH overrides are a test seam. A real install
 # with a false platform would install wrong packages, so the overrides work
-# only in dry-run or for the shell command, which installs no package.
+# only in dry-run or for commands that install no packages (configs, shell).
 detect_platform() {
   local command="${1:-}" os_override="${DOTFILES_OS:-}" arch_override="${DOTFILES_ARCH:-}"
 
   if [ -n "$os_override" ] || [ -n "$arch_override" ]; then
-    if [ "$DRY_RUN" != 1 ] && [ "$command" != shell ]; then
+    if [ "$DRY_RUN" != 1 ] && [ "$command" != shell ] && [ "$command" != configs ]; then
       die 'platform override requires --dry-run'
     fi
     warn "platform override is active: DOTFILES_OS='$os_override' DOTFILES_ARCH='$arch_override'"

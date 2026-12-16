@@ -86,6 +86,12 @@ brew_ready() {
   require_cmd brew homebrew
 }
 
+# True when Homebrew is installed or this Mac is Apple Silicon (where the
+# installer bootstraps Homebrew automatically).
+macos_brew_supported() {
+  brew_bin >/dev/null 2>&1 || [ "$PLATFORM_ARCH" = arm64 ]
+}
+
 # Adapter interface -----------------------------------------------------------
 
 os_prepare() {
@@ -115,6 +121,10 @@ os_has_command() {
 
 # Method: formula <token> ----------------------------------------------------
 
+method_formula_supported() {
+  macos_brew_supported
+}
+
 method_formula_present() {
   local token="${1:-}" brew
   [ -n "$token" ] || return 1
@@ -134,6 +144,10 @@ method_formula_install() {
 
 # Method: cask <token> <App Name>.app ------------------------------------------
 # The words after the token form the app bundle name (it can contain spaces).
+
+method_cask_supported() {
+  macos_brew_supported
+}
 
 method_cask_present() {
   local token="${1:-}" app brew
