@@ -73,7 +73,7 @@ for arg in "\$@"; do url="\$arg"; done
 case "\$url" in
   file://*) exec '$real_curl' "\$@" ;;
   https://api.github.com/repos/nvm-sh/nvm/releases/latest) printf '{"tag_name": "v0.40.8"}\n' ;;
-  https://api.github.com/repos/rustdesk/rustdesk/releases/latest) printf '{"tag_name": "9.9.9"}\n' ;;
+  https://api.github.com/repos/rustdesk/rustdesk/releases/latest) printf '{"tag_name": "9.9.9", "assets": [{"browser_download_url": "https://github.com/rustdesk/rustdesk/releases/download/9.9.9/rustdesk-9.9.9-x86_64.deb"}, {"browser_download_url": "https://github.com/rustdesk/rustdesk/releases/download/9.9.9/rustdesk-9.9.9-aarch64.deb"}]}\n' ;;
   *) exit 22 ;;
 esac
 EOF

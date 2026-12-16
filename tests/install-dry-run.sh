@@ -36,7 +36,7 @@ write_curl_stub() {
 for arg in "$@"; do url="$arg"; done
 case "$url" in
   https://api.github.com/repos/nvm-sh/nvm/releases/latest) printf '{"tag_name": "v0.40.8"}\n' ;;
-  https://api.github.com/repos/rustdesk/rustdesk/releases/latest) printf '{"tag_name": "9.9.9"}\n' ;;
+  https://api.github.com/repos/rustdesk/rustdesk/releases/latest) printf '{"tag_name": "9.9.9", "assets": [{"browser_download_url": "https://github.com/rustdesk/rustdesk/releases/download/9.9.9/rustdesk-9.9.9-x86_64.deb"}, {"browser_download_url": "https://github.com/rustdesk/rustdesk/releases/download/9.9.9/rustdesk-9.9.9-aarch64.deb"}]}\n' ;;
   *) exit 22 ;;
 esac
 EOF
@@ -101,6 +101,7 @@ run_installer() {
 expect_status() {
   if [ "$case_status" != "$1" ]; then
     fail "$2: exit status $case_status, expected $1 (see $case_out)"
+    tail -n 40 "$case_out" >&2 || true
   fi
 }
 
@@ -289,6 +290,37 @@ test_docks_kit_macos_intel() {
   expect_output 'docks-kit sync [docks-kit-sync] (amd64): https://github.com/DocksDocks/docks-kit' "$name"
 }
 
+test_ubuntu_rustdesk_deb() {
+  local name='RustDesk deb URL' amd64_url='' arm64_url=''
+
+  new_case rustdesk-deb
+  amd64_url="$(
+    PATH="$case_bin:/usr/bin:/bin"
+    # shellcheck disable=SC2034  # Read by sourced lib/core.sh and lib/os/ubuntu.sh.
+    REPO_ROOT="$repo_root" DRY_RUN=1 PLATFORM_ARCH=amd64
+    # shellcheck source=../lib/core.sh
+    . "$repo_root/lib/core.sh"
+    # shellcheck source=../lib/os/ubuntu.sh
+    . "$repo_root/lib/os/ubuntu.sh"
+    rustdesk_deb_url
+  )" || fail "$name (amd64): rustdesk_deb_url exited non-zero"
+  [ "$amd64_url" = 'https://github.com/rustdesk/rustdesk/releases/download/9.9.9/rustdesk-9.9.9-x86_64.deb' ] ||
+    fail "$name (amd64): unexpected URL '$amd64_url'"
+
+  arm64_url="$(
+    PATH="$case_bin:/usr/bin:/bin"
+    # shellcheck disable=SC2034  # Read by sourced lib/core.sh and lib/os/ubuntu.sh.
+    REPO_ROOT="$repo_root" DRY_RUN=1 PLATFORM_ARCH=arm64
+    # shellcheck source=../lib/core.sh
+    . "$repo_root/lib/core.sh"
+    # shellcheck source=../lib/os/ubuntu.sh
+    . "$repo_root/lib/os/ubuntu.sh"
+    rustdesk_deb_url
+  )" || fail "$name (arm64): rustdesk_deb_url exited non-zero"
+  [ "$arm64_url" = 'https://github.com/rustdesk/rustdesk/releases/download/9.9.9/rustdesk-9.9.9-aarch64.deb' ] ||
+    fail "$name (arm64): unexpected URL '$arm64_url'"
+}
+
 test_ubuntu_all
 test_macos_arm64
 test_macos_intel_without_brew
@@ -296,6 +328,7 @@ test_guards
 test_tern_hint
 test_omp_binary
 test_docks_kit_macos_intel
+test_ubuntu_rustdesk_deb
 
 printf 'Work directory (kept, not deleted): %s\n' "$work"
 if [ "$failures" -ne 0 ]; then
