@@ -1,50 +1,32 @@
 # shellcheck shell=bash
-# Tern (Stencil Labs) is invite only: its builds need a Stencil sign-in, so
-# the installer cannot download it. The run ends with the download link only
-# when Tern is missing.
+# Tool: Tern (Stencil Labs) through the official installer. Cross-OS.
+# Depends on local_bin_dir from lib/tools/uv.sh. The functions use USER_HOME,
+# never HOME.
 
-TERN_DOWNLOAD_URL='https://build.stencil.so/tern'
-TERN_WAITLIST_URL='https://stencil.so/tern'
-
-# Linux: the portable build links `tern` into ~/.local/bin and registers the
-# desktop entry so.stencil.tern. macOS: the app bundle in an Applications
-# folder.
-tern_present() {
-  if have tern || [ -x "$USER_HOME/.local/bin/tern" ]; then
-    return 0
-  fi
-  if [ -e "$USER_HOME/.local/share/applications/so.stencil.tern.desktop" ]; then
+# Linux: the installer unpacks into ~/.local/share/tern/build and links `tern`
+# into ~/.local/bin; a portable build makes the same link. "-x" follows the
+# link, so a link to a deleted build does not count. macOS: Tern.app links the
+# command only at its first launch, so the app bundle counts too.
+tool_tern_present() {
+  if have tern || [ -x "$(local_bin_dir)/tern" ] ||
+    [ -x "$USER_HOME/.local/share/tern/build/tern" ]; then
     return 0
   fi
   if [ -z "${DOTFILES_OS:-}" ] && [ -d /Applications/Tern.app ]; then
     return 0
   fi
-  if [ -d "$USER_HOME/Applications/Tern.app" ]; then
-    return 0
-  fi
-  return 1
+  [ -d "$USER_HOME/Applications/Tern.app" ]
 }
 
-print_tern_hint() {
-  if tern_present; then
-    return 0
-  fi
-  printf '\n'
-  paint out 33 'Tern (Stencil Labs) is missing. It is invite only; download it by hand:'
-  printf '\n  '
-  osc8_link "$TERN_DOWNLOAD_URL"
-  printf '  Waitlist: '
-  osc8_link "$TERN_WAITLIST_URL"
-}
+# The installer checks the build against a signed manifest and edits no rc
+# file. It prints a command that edits one when the bin directory is not on
+# PATH, so the directory goes on PATH first.
+tool_tern_install() {
+  local bin_dir installer
 
-tern_status() {
-  local state='missing' color=33
-
-  if tern_present; then
-    state='present'
-    color=32
-  fi
-  printf '  %-48s ' 'Tern (Stencil Labs)'
-  paint out "$color" "$state"
-  printf '\n'
+  bin_dir="$(local_bin_dir)"
+  installer="$(cache_file tern-install.sh)"
+  download https://stencil.so/tern.sh "$installer" || return 1
+  path_prepend "$bin_dir"
+  run env "HOME=$USER_HOME" "TERN_BIN_DIR=$bin_dir" sh "$installer"
 }

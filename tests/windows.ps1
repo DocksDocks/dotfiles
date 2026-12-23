@@ -130,6 +130,7 @@ function Test-DryRunAndGroups {
   Assert-Contains $r.Output 'claude-install.ps1' 'dry-run all plans claude'
   Assert-Contains $r.Output 'codex-install.ps1' 'dry-run all plans codex'
   Assert-Contains $r.Output 'agy-install.ps1' 'dry-run all plans agy'
+  Assert-Contains $r.Output 'tern-install.ps1' 'dry-run all plans tern'
   Assert-Contains $r.Output 'agents\claude\settings.json' 'dry-run all plans agent configs'
   Assert-Contains $r.Output 'php (n/a)' 'dry-run all marks php n/a'
   Assert-Contains $r.Output 'composer (n/a)' 'dry-run all marks composer n/a'
@@ -155,6 +156,7 @@ function Test-DryRunAndGroups {
   Assert-Contains $ra.Output 'docks-kit@latest' '@agents plans docks-kit'
   Assert-Contains $ra.Output 'claude-install.ps1' '@agents plans claude'
   Assert-NotContains $ra.Output 'mise-install.ps1' '@agents skips node'
+  Assert-NotContains $ra.Output 'tern-install.ps1' '@agents skips tern'
   Assert-NotContains $ra.Output 'agents\claude\settings.json' '@agents skips configs'
 
   # Status on amd64 vs arm64
@@ -171,6 +173,16 @@ function Test-DryRunAndGroups {
   Assert-True ($rsArm64.Output -match 'docks-kit\s+unsupported') 'docks-kit unsupported on Windows arm64'
   Assert-True ($rsArm64.Output -match 'php\s+n/a') 'php n/a on Windows'
   Assert-True ($rsArm64.Output -match 'composer\s+n/a') 'composer n/a on Windows'
+  Assert-True ($rsArm64.Output -match 'tern\s+missing') 'tern is supported and missing on Windows arm64'
+
+  # The per-user install directory counts before a new terminal has it on PATH.
+  $ct = New-TestCase 'tern-present'
+  $ternDir = Join-Path $ct.Home 'AppData\Local\Programs\Tern'
+  New-Item -ItemType Directory -Path $ternDir -Force | Out-Null
+  [System.IO.File]::WriteAllText((Join-Path $ternDir 'tern.exe'), '', $Utf8NoBom)
+  $rt = Invoke-PsFile $installer @('-DryRun', 'packages', 'tern') @{ DOTFILES_HOME = $ct.Home; DOTFILES_ARCH = 'amd64'; PATH = "$($ct.Bin);$Sys32" }
+  Assert-Equal $rt.ExitCode 0 'tern present exit status'
+  Assert-NotContains $rt.Output 'tern-install.ps1' 'a present tern is not installed again'
 }
 
 function Test-AgentConfigsWindows {

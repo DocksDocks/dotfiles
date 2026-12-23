@@ -168,7 +168,7 @@ test_ubuntu_all() {
   expect_output 'agents/agy/settings.json' "$name"
   expect_output "ENV=$case_home/.cache/dotfiles-install/pnpm-setup.rc" "$name"
   expect_output '[shell:.bashrc]' "$name"
-  expect_output 'https://build.stencil.so/tern' "$name"
+  expect_output 'tern-install.sh' "$name"
   expect_no_output 'brew install' "$name"
   # Git is present on every Ubuntu host that runs this test, so the summary
   # must show the present group as one count line, not as a list.
@@ -203,6 +203,7 @@ test_macos_arm64() {
   expect_output 'agents/claude/settings.json' "$name"
   expect_output 'agents/codex/config.toml' "$name"
   expect_output 'agents/agy/settings.json' "$name"
+  expect_output 'tern-install.sh' "$name"
   expect_output "PNPM_HOME=$case_home/Library/pnpm" "$name"
   expect_output 'Not applicable on this platform: 1' "$name"
   expect_output 'Routine syncs (run every time): 1' "$name"
@@ -252,21 +253,40 @@ test_guards() {
   expect_output 'HOME must be an absolute path other than /' 'HOME=/'
 }
 
-# The Tern link shows only while Tern is missing. The Ubuntu override lets
-# the case run on every host, also on Ubuntu releases that install.sh refuses.
-test_tern_hint() {
-  local name='Tern hint'
+# Tern installs through the official installer only while no usable Tern
+# exists. A link to a deleted portable build must not count as present. The
+# platform overrides let the cases run on every host.
+test_tern() {
+  local name='Tern'
 
-  new_case tern
-  run_installer DOTFILES_OS=ubuntu --dry-run hooks
-  expect_status 0 "$name"
-  expect_output 'https://build.stencil.so/tern' "$name (Tern missing)"
+  new_case tern-missing
+  run_installer DOTFILES_OS=ubuntu DOTFILES_WSL=0 --dry-run packages tern
+  expect_status 0 "$name (missing)"
+  expect_no_changes "$name (missing)"
+  expect_output 'tern-install.sh https://stencil.so/tern.sh' "$name (missing)"
+  expect_output "HOME=$case_home TERN_BIN_DIR=$case_home/.local/bin sh" "$name (missing)"
 
-  printf '#!/bin/sh\nexit 0\n' >"$case_bin/tern"
-  chmod +x "$case_bin/tern"
-  run_installer DOTFILES_OS=ubuntu --dry-run hooks
-  expect_status 0 "$name"
-  expect_no_output 'stencil.so' "$name (Tern present)"
+  mkdir -p "$case_home/.local/bin"
+  ln -s "$case_home/deleted/tern" "$case_home/.local/bin/tern"
+  run_installer DOTFILES_OS=ubuntu DOTFILES_WSL=0 --dry-run packages tern
+  expect_status 0 "$name (dangling link)"
+  expect_output 'tern-install.sh' "$name (dangling link)"
+
+  mkdir -p "$case_home/deleted"
+  printf '#!/bin/sh\nexit 0\n' >"$case_home/deleted/tern"
+  chmod +x "$case_home/deleted/tern"
+  run_installer DOTFILES_OS=ubuntu DOTFILES_WSL=0 --dry-run packages tern
+  expect_status 0 "$name (linked build)"
+  expect_output 'Already present: tern' "$name (linked build)"
+  expect_no_output 'tern-install.sh' "$name (linked build)"
+
+  # Before its first launch, Tern.app has no command on PATH.
+  new_case tern-app
+  mkdir -p "$case_home/Applications/Tern.app"
+  run_installer DOTFILES_OS=macos DOTFILES_ARCH=amd64 --dry-run packages tern
+  expect_status 0 "$name (macOS app)"
+  expect_output 'Already present: tern' "$name (macOS app)"
+  expect_no_output 'tern-install.sh' "$name (macOS app)"
 }
 
 # omp installs only as the official binary. A bun global omp, also on PATH,
@@ -309,6 +329,7 @@ test_ubuntu_wsl() {
   grep -Eq 'tailscale[[:space:]]+n/a' "$case_out" || fail "$name: tailscale not n/a on WSL2"
   grep -Eq 'chrome[[:space:]]+n/a' "$case_out" || fail "$name: chrome not n/a on WSL2"
   grep -Eq 'github-desktop[[:space:]]+n/a' "$case_out" || fail "$name: github-desktop not n/a on WSL2"
+  grep -Eq 'tern[[:space:]]+n/a' "$case_out" || fail "$name: tern not n/a on WSL2"
   grep -Eq 'git[[:space:]]+(present|missing)' "$case_out" || fail "$name: git status wrong on WSL2"
 
   new_case wsl-dry-run
@@ -319,6 +340,7 @@ test_ubuntu_wsl() {
   expect_output 'docker-rootless (n/a)' "$name (all)"
   expect_output 'tailscale (n/a)' "$name (all)"
   expect_output 'chrome (n/a)' "$name (all)"
+  expect_output 'tern (n/a)' "$name (all)"
   expect_output 'mise-install.sh' "$name (all)"
   expect_output 'claude-install.sh' "$name (all)"
   expect_no_output 'tailscale-archive-keyring' "$name (all)"
@@ -378,6 +400,7 @@ test_package_groups() {
   expect_no_output 'google-chrome' "$name (@core @agents)"
   expect_no_output 'github-desktop' "$name (@core @agents)"
   expect_no_output 'brew install --cask github' "$name (@core @agents)"
+  expect_no_output 'tern-install.sh' "$name (@core @agents)"
 
   new_case group-desktop
   write_brew_stub "$case_bin/brew" "$case_marker"
@@ -386,6 +409,7 @@ test_package_groups() {
   expect_no_changes "$name (@desktop)"
   expect_output '[dry-run] brew install --cask google-chrome' "$name (@desktop)"
   expect_output '[dry-run] brew install --cask github' "$name (@desktop)"
+  expect_output 'tern-install.sh' "$name (@desktop)"
   expect_no_output '[dry-run] brew install gh' "$name (@desktop)"
   expect_no_output 'uv-install.sh' "$name (@desktop)"
 }
@@ -426,7 +450,7 @@ test_ubuntu_all
 test_macos_arm64
 test_macos_intel_without_brew
 test_guards
-test_tern_hint
+test_tern
 test_omp_binary
 test_docks_kit_macos_intel
 test_ubuntu_wsl

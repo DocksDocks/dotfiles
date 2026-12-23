@@ -32,6 +32,7 @@ docker-rootless|Docker rootless mode|-|tool docker_rootless|n/a|https://docs.doc
 tailscale|Tailscale|-|apt_repo tailscale tailscale tailscale-archive-keyring|cask tailscale-app Tailscale.app|https://tailscale.com/download|core
 chrome|Google Chrome|google-chrome|deb chrome|cask google-chrome Google Chrome.app|https://www.google.com/chrome/|desktop
 github-desktop|GitHub Desktop|-|n/a|cask github GitHub Desktop.app|https://desktop.github.com/download/|desktop
+tern|Tern|-|tool tern|tool tern|https://stencil.so/tern|desktop
 EOF
 }
 
@@ -129,7 +130,7 @@ registry_group_ids() {
 # Packages managed on the Windows host when running inside WSL2.
 registry_wsl_na() {
   case "$1" in
-    docker | docker-rootless | tailscale | chrome) return 0 ;;
+    docker | docker-rootless | tailscale | chrome | tern) return 0 ;;
     *) return 1 ;;
   esac
 }

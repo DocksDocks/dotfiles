@@ -103,7 +103,7 @@ On other platforms, the installer stops with an error.
 
 - **WSL2 (Ubuntu 26.04+):** detected automatically via `WSL_DISTRO_NAME`,
   `WSL_INTEROP`, or `/proc/sys/kernel/osrelease`. Host-managed packages
-  (`docker`, `docker-rootless`, `tailscale`, `chrome`) become `n/a`.
+  (`docker`, `docker-rootless`, `tailscale`, `chrome`, `tern`) become `n/a`.
 - **Windows:** `php`, `composer`, and `docker-rootless` are `n/a`.
   `docks-kit` / `docks-kit-sync` support Windows `amd64` only (`arm64` reports
   `unsupported`). Interactive prompts, path handling, and `winget` installs
@@ -112,8 +112,8 @@ On other platforms, the installer stops with an error.
   installer uses a `brew` that is already present. Without `brew`, it reports
   each Homebrew item as unsupported. The tools with their own vendor installer
   (uv, Python, mise / Node.js, Bun, pnpm, omp, Claude Code, Codex CLI,
-  Antigravity CLI) do not need Homebrew. `docks-kit` supports Linux and Apple
-  Silicon macOS (not Intel Macs).
+  Antigravity CLI, Tern) do not need Homebrew. `docks-kit` supports Linux and
+  Apple Silicon macOS (not Intel Macs).
 - **Rosetta 2 terminal on Apple Silicon:** the installer restarts itself as
   native arm64 code, because Homebrew does not run under Rosetta.
 - **Bash:** all Unix scripts run on Bash 3.2, the Bash that macOS ships.
@@ -192,6 +192,7 @@ apply to the platform.
 | `tailscale` | `core` | apt repo `tailscale` | cask `tailscale-app` | winget `Tailscale.Tailscale` | WSL2: `n/a` |
 | `chrome` | `desktop` | `.deb` `chrome` | cask `google-chrome` | winget `Google.Chrome` | WSL2: `n/a` |
 | `github-desktop` | `desktop` | n/a | cask `github` | winget `GitHub.GitHubDesktop` | GitHub publishes no Linux build |
+| `tern` | `desktop` | tool `tern` | tool `tern` | tool `tern` | Official installer; Tern then updates itself. WSL2: `n/a` |
 
 Methods: `apt` installs from the Ubuntu archive. `apt_repo` first adds the
 vendor key and apt source. `deb` downloads a vendor `.deb` file. `formula` and
@@ -218,10 +219,9 @@ vendor key and apt source. `deb` downloads a vendor `.deb` file. `formula` and
 - The output of the last `docks-kit sync` stays in
   `~/.cache/dotfiles-install/docks-kit-sync.log`. The run shows it only when it
   reports a warning, a skipped step, or an error.
-- When Tern (Stencil Labs) is missing, the run ends with its download link,
-  <https://build.stencil.so/tern>, and the waitlist,
-  <https://stencil.so/tern>. Tern is invite only, so the installer cannot
-  install it.
+- On Linux, the browser blocks of Tern need a web engine, which the installer
+  does not add. See
+  [Getting Started](https://docs.stencil.so/tern/guide/getting-started.html).
 
 ## Shell profile
 

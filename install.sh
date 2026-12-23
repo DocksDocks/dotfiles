@@ -278,9 +278,6 @@ show_status() {
   printf '\n'
   step Hooks
   status_hooks
-  printf '\n'
-  step Optional
-  tern_status
 }
 
 run_command() {
@@ -345,7 +342,6 @@ if [ "$DRY_RUN" = 1 ]; then
 fi
 run_command
 print_summary
-print_tern_hint
 if report_has_failures; then
   exit 1
 fi

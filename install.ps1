@@ -37,6 +37,7 @@ $Registry = @(
   @{ Id = 'tailscale';      Label = 'Tailscale';                  Group = 'core';    Method = 'winget'; Args = @('Tailscale.Tailscale');    Bin = 'tailscale'; Link = 'https://tailscale.com/download';           Paths = @('ProgramFiles\Tailscale\tailscale.exe', 'ProgramFilesX86\Tailscale\tailscale.exe') }
   @{ Id = 'chrome';         Label = 'Google Chrome';              Group = 'desktop'; Method = 'winget'; Args = @('Google.Chrome');          Bin = 'chrome';   Link = 'https://www.google.com/chrome/';            Paths = @('ProgramFiles\Google\Chrome\Application\chrome.exe', 'ProgramFilesX86\Google\Chrome\Application\chrome.exe', 'LocalAppData\Google\Chrome\Application\chrome.exe') }
   @{ Id = 'github-desktop'; Label = 'GitHub Desktop';             Group = 'desktop'; Method = 'winget'; Args = @('GitHub.GitHubDesktop');   Bin = '';         Link = 'https://desktop.github.com/download/';      Paths = @('LocalAppData\GitHubDesktop\GitHubDesktop.exe') }
+  @{ Id = 'tern';           Label = 'Tern';                       Group = 'desktop'; Method = 'tool';   Args = @('tern');                 Bin = '';         Link = 'https://stencil.so/tern';                   Paths = @() }
 )
 
 $AgentConfigPairs = @(
@@ -44,9 +45,6 @@ $AgentConfigPairs = @(
   @{ Id = 'codex';  SrcRel = 'agents\codex\config.toml';              DestRel = '.codex\config.toml';                  Mode = 'replace' }
   @{ Id = 'agy';    SrcRel = 'agents\agy\settings.json';              DestRel = '.gemini\antigravity-cli\settings.json'; Mode = 'merge-json' }
 )
-
-$TernDownloadUrl = 'https://build.stencil.so/tern'
-$TernWaitlistUrl = 'https://stencil.so/tern'
 
 $DryRun = $false
 $ShowHelp = $false
@@ -1003,6 +1001,27 @@ function Install-ToolAgy {
   return 0
 }
 
+function Get-TernDir {
+  return (Join-Path $script:UserLocalAppData 'Programs\Tern')
+}
+
+function Test-ToolTernPresent {
+  if (Test-Path -LiteralPath (Join-Path (Get-TernDir) 'tern.exe') -PathType Leaf) { return $true }
+  return (Test-CommandExists 'tern')
+}
+
+# The installer checks the build against a signed manifest, installs for the
+# current user only, and adds the Tern directory to the user PATH.
+function Install-ToolTern {
+  $installer = Get-CachePath 'tern-install.ps1'
+  if (-not (Get-DownloadFile 'https://stencil.so/tern.ps1' $installer)) { return 1 }
+  $shellExe = Get-ShellExePath
+  $rc = Invoke-StepCommand $shellExe @('-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', $installer)
+  if ($rc -ne 0) { return 1 }
+  Add-SessionPathPrepend (Get-TernDir)
+  return 0
+}
+
 # Package dispatcher ----------------------------------------------------------
 
 function Test-RowSupported {
@@ -1041,6 +1060,7 @@ function Test-RowPresent {
         'claude'         { return (Test-ToolClaudePresent) }
         'codex'          { return (Test-ToolCodexPresent) }
         'agy'            { return (Test-ToolAgyPresent) }
+        'tern'           { return (Test-ToolTernPresent) }
       }
     }
   }
@@ -1065,6 +1085,7 @@ function Invoke-RowInstall {
         'claude'         { return (Install-ToolClaude) }
         'codex'          { return (Install-ToolCodex) }
         'agy'            { return (Install-ToolAgy) }
+        'tern'           { return (Install-ToolTern) }
       }
     }
   }
@@ -1529,7 +1550,7 @@ function Show-ShellStatus {
   }
 }
 
-# Git hooks & Tern optional hint ----------------------------------------------
+# Git hooks -------------------------------------------------------------------
 
 function Install-GitHooks {
   $id = 'hooks'
@@ -1594,30 +1615,6 @@ function Show-HooksStatus {
   Write-Host ''
 }
 
-function Test-TernPresent {
-  if (Test-CommandExists 'tern') { return $true }
-  if (Test-Path -LiteralPath (Join-Path (Get-LocalBinDir) 'tern.exe') -PathType Leaf) { return $true }
-  if (Test-Path -LiteralPath (Join-Path $script:UserHome '.tern\bin\tern.exe') -PathType Leaf) { return $true }
-  if (Test-Path -LiteralPath (Join-Path $script:UserLocalAppData 'Programs\Tern\tern.exe') -PathType Leaf) { return $true }
-  return $false
-}
-
-function Show-TernHint {
-  if (Test-TernPresent) { return }
-  Write-Host ''
-  Write-Paint '33' 'Tern (Stencil Labs) is missing. It is invite only; download it by hand:'
-  Write-Host ''
-  Write-Host "  $($script:TernDownloadUrl)"
-  Write-Host "  Waitlist: $($script:TernWaitlistUrl)"
-}
-
-function Show-TernStatus {
-  if (Test-TernPresent) { $state = 'present'; $color = '32' } else { $state = 'missing'; $color = '33' }
-  Write-Host -NoNewline ('  {0,-50} ' -f 'Tern (Stencil Labs)')
-  Write-Paint $color $state
-  Write-Host ''
-}
-
 # List, Status, and Summary ---------------------------------------------------
 
 function Show-RegistryList {
@@ -1658,9 +1655,6 @@ function Show-AllStatus {
   Write-Host ''
   Write-StepHeader 'Hooks'
   Show-HooksStatus
-  Write-Host ''
-  Write-StepHeader 'Optional'
-  Show-TernStatus
 }
 
 function Show-Summary {
@@ -1745,7 +1739,6 @@ switch ($Command) {
 }
 
 Show-Summary
-Show-TernHint
 $failedCount = @($script:Results | Where-Object { $_.Status -eq 'failed' }).Count
 if ($failedCount -gt 0) { exit 1 }
 exit 0
