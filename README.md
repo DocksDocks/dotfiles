@@ -87,7 +87,8 @@ On macOS, use `shasum -a 256 --check --ignore-missing SHA256SUMS`. On Windows Po
 | [`.githooks/`](.githooks/) | Pre-commit hook |
 | [`release/`](release/) | Bootstrap templates (`bootstrap.sh`, `bootstrap.ps1`) for each release |
 | [`release.sh`](release.sh) | Starts the release workflow |
-| [`.github/`](.github/) | Push/PR CI workflow (`ci.yml`), release workflow, and Dependabot configuration |
+| [`.github/`](.github/) | Push/PR CI workflow (`ci.yml`), release workflow, Dependabot configuration, and pull request template |
+| [`.agents/skills/verify/`](.agents/skills/verify/SKILL.md) | Agent skill that checks the installer end to end in dry-run mode |
 | [`xfce.sh`](xfce.sh), [`xfce4/`](xfce4/) | Separate Xfce desktop tool and its assets |
 | [`tests/`](tests/) | Bash and PowerShell test suites |
 
