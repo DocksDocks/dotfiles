@@ -121,6 +121,12 @@ test_macos_wiring() {
   done
 }
 
+# The clean shells below search only /usr/bin and /bin. A shell elsewhere on
+# the PATH of the caller (a terminal can bundle its own zsh) does not count.
+clean_shell_exists() {
+  [ -x "/usr/bin/$1" ] || [ -x "/bin/$1" ]
+}
+
 # Load the wired rc file in a clean shell and print PATH.
 profile_path() {
   local shell="$1" home="$2" rc="$3"
@@ -162,7 +168,7 @@ test_profile_loads() {
   esac
   mkdir -p "$home/.bun/bin" "$pnpm_home/bin" "$home/.local/bin"
   for shell in bash dash zsh; do
-    if ! command -v "$shell" >/dev/null 2>&1; then
+    if ! clean_shell_exists "$shell"; then
       printf 'SKIP: profile under %s (not installed)\n' "$shell"
       continue
     fi
@@ -198,7 +204,7 @@ EOF
   shims_dir="$home/.local/share/mise/shims"
 
   for shell in bash dash zsh; do
-    if ! command -v "$shell" >/dev/null 2>&1; then
+    if ! clean_shell_exists "$shell"; then
       printf 'SKIP: mise profile under %s (not installed)\n' "$shell"
       continue
     fi
