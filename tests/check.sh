@@ -47,6 +47,7 @@ if [ "$run_test" = 1 ]; then
     "$BASH" "$repo_root/.githooks/pre-commit" --all
   fi
   "$BASH" "$repo_root/tests/repo-hygiene.sh"
+  "$BASH" "$repo_root/tests/pre-commit.sh"
   "$BASH" "$repo_root/tests/shell-profile.sh"
   "$BASH" "$repo_root/tests/install-dry-run.sh"
   "$BASH" "$repo_root/tests/agent-configs.sh"

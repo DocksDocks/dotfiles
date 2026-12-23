@@ -17,9 +17,9 @@ report_failure() {
   failures=1
 }
 
+# The caller sets nocasematch, so the lowercase patterns match any letter case.
 is_sensitive_path() {
-  local path
-  path="$(printf '%s' "$1" | tr '[:upper:]' '[:lower:]')"
+  local path="$1"
   local basename="${path##*/}"
 
   case "/$path/" in
@@ -104,57 +104,123 @@ if [ -z "$repo_root" ]; then
   repo_root="$(cd -- "$script_dir/.." && pwd)"
 fi
 
-scan_path() {
-  local path="$1" mode added='' deleted='' index
+die() {
+  printf 'pre-commit: error: %s\n' "$*" >&2
+  exit 1
+}
 
-  if is_sensitive_path "$path"; then
-    report_failure "sensitive filename or runtime path" "$path"
-    return 0
-  fi
+# Run git and put its NUL-separated output records into the array records.
+# A process substitution hides the exit status, so the status is the last
+# record. The function returns it, and a failed git command never looks like
+# an empty result.
+git_records() {
+  local record last status
 
-  mode="$(git -C "$repo_root" ls-files --stage -- "$path" | awk 'NR == 1 { print $1 }')"
-  if [[ "$mode" == "160000" ]]; then
-    report_failure "a submodule in this allowlisted repository" "$path"
-    return 0
-  fi
+  records=()
+  while IFS= read -r -d '' record; do
+    records[${#records[@]}]="$record"
+  done < <(
+    rc=0
+    git -C "$repo_root" --literal-pathspecs "$@" || rc=$?
+    printf '%s\0' "$rc"
+  )
+  last=$((${#records[@]} - 1))
+  [ "$last" -ge 0 ] || return 128
+  status="${records[$last]}"
+  unset "records[$last]"
+  return "$status"
+}
 
-  if [ "$mode_all" = 1 ]; then
-    [ -f "$repo_root/$path" ] || return 0
-    IFS=$'\t' read -r added deleted _ < <(
-      git -C "$repo_root" diff --no-index --numstat -- /dev/null "$repo_root/$path" || true
-    ) || true
-  else
-    IFS=$'\t' read -r added deleted _ < <(
-      git -C "$repo_root" diff --cached --numstat -- "$path" || true
-    ) || true
-  fi
-  if [[ "${added:-}" == "-" && "${deleted:-}" == "-" ]]; then
-    report_failure "a binary file" "$path"
-    return 0
-  fi
+# Put the files that match an extended regular expression into records. git
+# reads the staged content or the working tree itself. A "git show | grep -q"
+# pipeline is not safe with pipefail: grep stops at the first match, git show
+# gets SIGPIPE on a large file, and the match looks like a failure.
+# The patterns come first, because a file name can also be "--".
+# Usage: grep_files <pattern>... -- <file>...
+grep_files() {
+  local rc=0
+  local -a expressions=()
 
+  while [ "$1" != -- ]; do
+    expressions[${#expressions[@]}]=-e
+    expressions[${#expressions[@]}]="$1"
+    shift
+  done
+  git_records grep ${grep_scope[@]+"${grep_scope[@]}"} --no-color --full-name -lz -Ei \
+    "${expressions[@]}" "$@" || rc=$?
+  [ "$rc" -le 1 ] || die "git grep failed (exit code $rc)"
+}
+
+# git grep skips symbolic links, so check the text of the link target.
+scan_symlink() {
+  local path="$1" target index
+
+  target="$(git -C "$repo_root" cat-file blob ":0:$path")" || die "cannot read the link $path"
   for index in "${!patterns[@]}"; do
-    if [ "$mode_all" = 1 ]; then
-      if grep -Eiq -- "${patterns[$index]}" "$repo_root/$path"; then
-        report_failure "${pattern_names[$index]}" "$path"
-      fi
-    else
-      if git -C "$repo_root" show ":$path" | grep -Eiq -- "${patterns[$index]}"; then
-        report_failure "${pattern_names[$index]}" "$path"
-      fi
+    if grep -Eiq -- "${patterns[$index]}" <<<"$target"; then
+      report_failure "${pattern_names[$index]}" "$path"
     fi
   done
 }
 
+# --all scans the tracked files in the working tree: the comparison with the
+# empty tree lists each of them. The default scans the staged content.
+records=()
+paths=()
 if [ "$mode_all" = 1 ]; then
-  while IFS= read -r -d '' path; do
+  empty_tree="$(git -C "$repo_root" hash-object -t tree /dev/null)" || die 'git hash-object failed'
+  diff_scope=("$empty_tree")
+  grep_scope=()
+  git_records ls-files -z || die 'git ls-files failed'
+  for path in ${records[@]+"${records[@]}"}; do
     [ -e "$repo_root/$path" ] || [ -L "$repo_root/$path" ] || continue
-    scan_path "$path"
-  done < <(git -C "$repo_root" ls-files -z)
+    paths[${#paths[@]}]="$path"
+  done
 else
-  while IFS= read -r -d '' path; do
-    scan_path "$path"
-  done < <(git -C "$repo_root" diff --cached --name-only --diff-filter=ACMR -z)
+  diff_scope=(--cached)
+  grep_scope=(--cached)
+  git_records diff --cached --name-only --no-renames --diff-filter=ACMT -z ||
+    die 'git diff failed'
+  paths=(${records[@]+"${records[@]}"})
+fi
+[ "${#paths[@]}" -gt 0 ] || exit 0
+
+shopt -s nocasematch
+for path in "${paths[@]}"; do
+  if is_sensitive_path "$path"; then
+    report_failure "sensitive filename or runtime path" "$path"
+  fi
+done
+
+# A record is "<mode> <object> <stage><TAB><path>".
+git_records ls-files --stage -z -- "${paths[@]}" || die 'git ls-files failed'
+for record in ${records[@]+"${records[@]}"}; do
+  case "$record" in
+    160000\ *) report_failure "a submodule in this allowlisted repository" "${record#*$'\t'}" ;;
+    120000\ *) scan_symlink "${record#*$'\t'}" ;;
+  esac
+done
+
+# git prints "-" for both line counts of a binary file.
+git_records diff "${diff_scope[@]}" --numstat --no-renames --no-ext-diff -z -- "${paths[@]}" ||
+  die 'git diff failed'
+for record in ${records[@]+"${records[@]}"}; do
+  case "$record" in
+    $'-\t-\t'*) report_failure "a binary file" "${record#$'-\t-\t'}" ;;
+  esac
+done
+
+# One search with every pattern covers the normal case, in which nothing
+# matches. Only the matching files need a search for each pattern.
+grep_files "${patterns[@]}" -- "${paths[@]}"
+if [ "${#records[@]}" -gt 0 ]; then
+  matching=("${records[@]}")
+  for index in "${!patterns[@]}"; do
+    grep_files "${patterns[$index]}" -- "${matching[@]}"
+    for path in ${records[@]+"${records[@]}"}; do
+      report_failure "${pattern_names[$index]}" "$path"
+    done
+  done
 fi
 
 if (( failures != 0 )); then

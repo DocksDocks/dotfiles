@@ -389,6 +389,7 @@ Run the full lint, pre-commit, and test suite from the repository root with
 | --- | --- |
 | `tests/check.sh` | Shared runner for `shellcheck`, `.githooks/pre-commit --all`, and all suites (`--lint`, `--test`) |
 | `tests/repo-hygiene.sh` | Static safety, Bash 3.2, shellcheck reason, docs, and workflow pin checks |
+| `tests/pre-commit.sh` | The pre-commit hook: each blocked category, large files, staged content, and `--all` |
 | `tests/install-dry-run.sh` | Dry runs of the installer across platforms, groups, `configs`, and `status` |
 | `tests/shell-profile.sh` | The rc block, `mise` shims/activation, and the shell profile |
 | `tests/agent-configs.sh` | Raw agent config syntax, installs, `merge-json`, backups, and dry-run isolation |
